@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Library Claim Sweep</title>
+<style>
+  :root { --bg: #fff; --fg: #111; --muted: #666; --line: #ddd; --ok: #1a7f37; --warn: #b35900; --chip: #f2f2f2; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111; --fg: #eee; --muted: #999; --line: #333; --chip: #222; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  header { padding: 10px 16px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  h1 { font-size: 16px; margin: 0; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); }
+  button.primary { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+  #videoWrap { position: relative; background: #000; }
+  video { width: 100%; max-height: 52vh; object-fit: contain; display: block; }
+  #chips { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { background: rgba(0,0,0,.6); color: #fff; padding: 3px 8px; border-radius: 12px; font-size: 12px; }
+  .chip.warn { background: rgba(179,89,0,.85); }
+  main { padding: 8px 16px 40px; display: grid; gap: 12px; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 8px 0 4px; }
+  #transcript div { margin: 2px 0; } .agent { color: var(--fg); } .user { color: var(--muted); } .note { color: var(--warn); font-size: 13px; }
+  .shelf { border-bottom: 1px solid var(--line); padding: 4px 0; } .shelf .titles { color: var(--muted); font-size: 13px; }
+  #summary { padding: 10px; border: 1px solid var(--ok); border-radius: 8px; display: none; }
+  .prov { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Library claim sweep</h1>
+  <div><button id="start" class="primary">Start sweep</button> <button id="finish" disabled>Finish</button></div>
+</header>
+<div id="videoWrap">
+  <video id="video" playsinline muted></video>
+  <div id="chips"><span class="chip" id="chipShelf">no shelf</span><span class="chip" id="chipQ">camera off</span>
+    <span class="chip" id="chipFrames">0 frames</span></div>
+</div>
+<main>
+  <section id="summary"></section>
+  <section><h2>Agent</h2><div id="transcript"></div></section>
+  <section><h2>Live inventory <span class="prov">(provisional; verified after the sweep)</span></h2>
+    <div id="shelves"></div><div id="items"></div></section>
+  <section><h2>Packet</h2><div id="pipeline" class="prov">Starts when the sweep finishes.</div></section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
