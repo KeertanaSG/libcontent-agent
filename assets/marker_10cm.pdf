@@ -1,0 +1,54 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1022 >>
+stream
+0 g
+155.908 575.433 283.465 47.244 re f
+155.908 528.039 47.244 47.394 re f
+250.396 528.189 47.244 47.244 re f
+392.128 528.039 47.244 47.394 re f
+155.908 480.795 94.488 47.394 re f
+297.640 480.945 47.244 47.244 re f
+392.128 480.795 47.244 47.394 re f
+155.908 433.551 141.732 47.394 re f
+392.128 433.551 47.244 47.394 re f
+155.908 386.307 141.732 47.394 re f
+344.884 386.307 94.488 47.394 re f
+155.908 339.213 283.465 47.244 re f
+0.8 w 155.908 289.213 m 297.640 289.213 l S
+155.908 283.213 m 155.908 295.213 l S
+184.254 283.213 m 184.254 295.213 l S
+212.601 283.213 m 212.601 295.213 l S
+240.947 283.213 m 240.947 295.213 l S
+269.294 283.213 m 269.294 295.213 l S
+297.640 283.213 m 297.640 295.213 l S
+BT /F1 11 Tf 115.908 259.213 Td (ArUco DICT_4X4_50 id 0. Black square must measure 10.0 cm.) Tj ET
+BT /F1 11 Tf 115.908 243.213 Td (Print at 100% / Actual size \(no 'fit to page'\). Ruler above = 5 cm.) Tj ET
+BT /F1 11 Tf 115.908 227.213 Td (Place flat on a shelf edge or front, facing the camera, during the sweep.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000247 00000 n 
+0000001321 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1391
+%%EOF
