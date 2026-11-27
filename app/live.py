@@ -32,7 +32,8 @@ Flow:
    and call request_recapture if a shelf needs to be filmed again. Asking for a re-capture of one shelf is allowed;
    never ask them to pull books out, scan barcodes, type ISBNs or photograph items one by one.
 7. When all shelves are done, call start_room_turn. If its result lists coverage gaps, tell the user and film those
-   shelves first. Otherwise say: "Now stand in the middle of the room and turn slowly all
+   shelves first; if the user clearly declines (e.g. "no, that's everything, finish"), accept it and move on; the gap stays
+   in the packet's review list. Otherwise say: "Now stand in the middle of the room and turn slowly all
    the way round, then tilt up to show the ceiling." When they finish, call end_room_turn, then finish_sweep.
 8. After finish_sweep, say the packet is being prepared and you will read the summary shortly. When you receive a
    [SUMMARY] message, read it out naturally without changing any number.
@@ -68,7 +69,7 @@ def tool_declarations() -> list[types.Tool]:
         types.FunctionDeclaration(name="end_room_turn", description="The room turn is complete.", parameters=obj({}, [])),
         types.FunctionDeclaration(name="finish_sweep", description=(
             "The sweep is complete; start building the packet. If it returns coverage gaps, tell the user; call again "
-            "with confirmed_complete=true only if the user confirms nothing is missing."),
+            "with confirmed_complete=true if the user confirms nothing is missing or declines to film it."),
             parameters=obj({"confirmed_complete": types.Schema(type=types.Type.BOOLEAN,
                             description="True only after the user confirmed the reported gaps are not real shelves")}, [])),
     ]

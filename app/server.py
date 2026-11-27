@@ -68,6 +68,7 @@ class SweepSession:
         self.latest_frame: tuple[int, str, float] | None = None   # (ms, path, blur)
         self.inventory = {"shelves": {}, "items": []}
         self.pipeline_started = False
+        self.last_input = time.monotonic()   # last audio/video from the phone (keepalive)
         self.run.write_json("sweep.json", {
             "id": sweep_id, "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "device": device, "duration_s": 0, "country": self.settings.country})
@@ -255,12 +256,12 @@ class SweepSession:
             await self.send({"type": "note", "text": f"could not speak the summary: {type(e).__name__}"})
 
     async def keepalive(self) -> None:
-        """Gemini Live closes idle sessions ("client inactivity"); while the packet is being built nobody is filming,
-        so send 100 ms of silence every 2 s to keep the session open for the spoken summary."""
+        """Gemini Live closes idle sessions ("client inactivity"). Whenever the phone has sent no audio/video for 4 s
+        (mic stalled, or the packet is being built), send 100 ms of silence every 2 s so the session stays open."""
         silence = b"\x00\x00" * 1600
         while True:
             await asyncio.sleep(2)
-            if self.pipeline_started and self.live is not None:
+            if self.live is not None and time.monotonic() - self.last_input > 4:
                 try:
                     await self.live.send_realtime_input(audio=types.Blob(data=silence, mime_type="audio/pcm;rate=16000"))
                 except Exception:
@@ -371,6 +372,8 @@ async def live_ws(websocket: WebSocket, sid: str) -> None:
                 while True:
                     msg = json.loads(await websocket.receive_text())
                     kind = msg.get("type")
+                    if kind in ("audio", "video"):
+                        s.last_input = time.monotonic()
                     if kind == "audio":
                         await live.send_realtime_input(audio=types.Blob(data=base64.b64decode(msg["data"]),
                                                                         mime_type="audio/pcm;rate=16000"))

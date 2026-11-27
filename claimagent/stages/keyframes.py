@@ -8,7 +8,8 @@ Output: stages/keyframes.json
 
 A shelf segment runs from its set_shelf event to the next set_shelf / room turn / finish. Frames sharper than
 max(40% of the sweep's median sharpness, 60) are kept, at most one every 0.5 s (stitching needs overlap, not duplicates).
-Shelves the owner asked to skip ("those are not mine") are kept in the output but marked skipped.
+Shelves the owner asked to skip ("those are not mine") are kept in the output but marked skipped. Coverage gaps
+from the last live check that the user declined to fix are passed to the review queue.
 """
 
 from __future__ import annotations
@@ -50,7 +51,15 @@ def run(run: Run, settings: Settings) -> dict:
     pan = next((e for e in reversed(events) if e.get("type") == "room_pan"), None)
     room_frames = [f["path"] for f in frames if pan and pan["start_ms"] <= f["ms"] <= pan.get("end_ms", end_ms)
                    and f.get("blur_var", 0) >= thr]
-    out = {"segments": segments, "room_frames": room_frames, "blur_threshold": round(thr, 1)}
+    # Gaps the user chose not to fix during the sweep (last live coverage check) go to the review queue.
+    review = []
+    cov = next((e for e in reversed(events) if e.get("type") == "coverage_check"), None)
+    if cov and not cov.get("ok", True):
+        for label in cov.get("missing", []):
+            review.append({"ref_id": f"shelf {label}", "reason": "Shelf label skipped during the sweep; not filmed"})
+        for label in cov.get("recapture_pending", []):
+            review.append({"ref_id": label, "reason": "Re-capture was requested (blur/distance) but not redone"})
+    out = {"segments": segments, "room_frames": room_frames, "blur_threshold": round(thr, 1), "review": review}
     run.write_stage("keyframes", out)
     return {"segments": len(segments), "frames": sum(len(s["frames"]) for s in segments),
             "skipped": sorted(skipped), "room_frames": len(room_frames)}
