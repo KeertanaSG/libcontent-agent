@@ -1,0 +1,43 @@
+[project]
+name = "claimagent"
+version = "0.1.0"
+description = "Live voice-and-vision agent that inventories and values a home library from one camera sweep"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "google-genai>=1.0",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "python-dotenv>=1.0",
+    "httpx>=0.27",
+    "opencv-contrib-python-headless>=4.10",
+    "numpy>=1.26",
+    "rapidfuzz>=3.9",
+    "jinja2>=3.1",
+    "pyyaml>=6.0",
+    "python-multipart>=0.0.9",
+    "anthropic>=2.14.0",
+    "torch>=2.15.0",
+    "transformers>=5.24.1",
+    "pillow>=13.0.0",
+    "torchvision>=0.29.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["claimagent*"]
+
+[tool.setuptools.package-data]
+claimagent = ["templates/*.j2"]
+
+[project.scripts]
+claimagent = "claimagent.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
