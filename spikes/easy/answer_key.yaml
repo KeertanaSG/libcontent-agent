@@ -1,0 +1,50 @@
+# Answer key for the Block 2 development crops (Mixkit stock footage, not the submission space).
+# counts: confirmed by the user by hand on 2026-11-27.
+# titles: transcribed by Claude Code from the images; NOT yet human-verified. Do not quote title accuracy from this file
+#         as ground truth in the deliverables; the submission numbers come from ground_truth/<space>.yaml.
+
+easy1_bigtitles.jpg:
+  count: 16            # user-confirmed
+  source: runs/mixkit_50729/frames/f_0003670.jpg crop x0-640 y0-310
+  titles_draft:        # left to right; "" = no readable title
+    - Amarres perros
+    - "Mañana o pasado: El misterio de los mexicanos"
+    - La herencia
+    - La herencia
+    - La casa por la ventana
+    - El porvenir posible
+    - Juntos hicimos historia
+    - Juntos hicimos historia
+    - ""
+    - ""
+    - El tigre
+    - El tigre
+    - Así nació el diablo
+    - Política mexicana
+    - Pensar la historia, pensar la política
+    - Con la muerte en el bolsillo   # cut off at the right edge
+
+easy2_flatbook.jpg:
+  count: 20            # user-confirmed (19 upright + 1 flat)
+  source: runs/mixkit_50729/frames/f_0003670.jpg crop x0-700 y335-745
+  titles_draft:
+    - El liberalismo mexicano        # flat, on top
+    - El despertar de México
+    - ""                             # Ricardo Raphael, title not readable
+    - El otro México
+    - El liberalismo mexicano
+    - El liberalismo mexicano
+    - El liberalismo mexicano
+    - El liberalismo mexicano en pocas páginas
+    - "Los grandes problemas nacionales: versión siglo XXI"
+    - ¡Atrévete!
+    - País de mentiras
+    - La suerte de la consorte
+    - La suerte de la consorte
+    - La suerte de la consorte
+    - La suerte de la consorte
+    - La búsqueda
+    - ""                             # Cosío Villegas, title not readable
+    - El sistema político mexicano
+    - Cosecha de mujeres
+    - ""                             # cut off at the right edge
