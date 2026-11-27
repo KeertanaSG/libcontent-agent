@@ -1,0 +1,45 @@
+# Ground truth for one capture space. Fill this in BEFORE tuning anything, then copy to ground_truth/<space>.yaml.
+# eval/eval.py compares a claim_packet.json against this file and prints the pass-bar table.
+# Units: cm for spines and items, m for the room, prices in the currency named below.
+
+space: "my-library"
+collected_at: "2026-11-27"
+collected_by: ""
+
+# --- Books ---------------------------------------------------------------------
+# Every book in the room, one line per book, in shelf order (left to right, top shelf first).
+# shelf: your own label, e.g. A1 = unit A, shelf 1 from the top. Use the same labels when sweeping.
+# legible: true if a person standing where the camera was can read the title on the spine.
+# Leave title/author empty for illegible spines.
+books:
+  - {shelf: A1, position: 1, legible: true, title: "", author: "", orientation: upright}
+  # - {shelf: A1, position: 2, legible: false, title: "", author: "", orientation: flat}
+
+# 20 hand-measured spines (pick across shelves, include thin and tall ones). Must match a line above by shelf+position.
+spine_measurements:
+  - {shelf: A1, position: 1, height_cm: 0.0, thickness_cm: 0.0}
+
+# 15 hand-checked prices. Use the SAME source types as the system:
+#   replacement: Google Shopping India (shopping.google.com, country India), new copy, cheapest matching listing
+#   used:        ebay.com used listings (USD), converted at the frankfurter.app rate for that day
+prices:
+  currency: INR
+  checked_on: "2026-11-27"
+  items:
+    - {shelf: A1, position: 1, replacement: 0, replacement_url: "", used: 0, used_url: "", fx_usd_inr: 0.0}
+
+# --- Non-book items (at least 8) ---------------------------------------------------
+items:
+  - {name: "", category: "shelving|furniture|lamp|art|rug|electronics|appliance|decor", width_cm: 0, height_cm: 0, depth_cm: 0, is_print: null}
+
+# --- Room (tape measure) --------------------------------------------------------------
+room:
+  shape: rectangle            # or polygon: list corner-to-corner wall lengths in walk order below
+  length_m: 0.0
+  width_m: 0.0
+  height_m: 0.0
+  wall_lengths_m: []          # only for non-rectangular rooms
+  openings:                   # doors/windows, for reference (system reports gross wall area)
+    - {kind: door, width_m: 0.0, height_m: 0.0}
+  shelving_units:             # front-face size of each unit, for shelved wall area
+    - {label: A, width_m: 0.0, height_m: 0.0}
