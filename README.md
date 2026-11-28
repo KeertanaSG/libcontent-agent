@@ -35,6 +35,11 @@ it is ready, and the agent reads the summary aloud. Everything for the sweep lan
 
 Without a phone, `uv run python spikes/smoke_live.py` drives the same server by text with frames from a saved run.
 
+**Upload mode** (testing, or when a live sweep is not possible): on the start screen choose *Upload photos or videos
+instead*. Each file becomes one shelf (U1, U2… in the order chosen; videos are sampled at 3 frames/s), and an optional
+room video is treated as the room turn. The same pipeline builds the packet. There is no voice guidance or capture
+coaching in this mode, so the graded sweep uses the live flow.
+
 ### Run the offline pipeline on a saved sweep
 
 ```bash

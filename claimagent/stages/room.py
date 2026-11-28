@@ -39,6 +39,8 @@ def _pan_frames(run: Run) -> list[str]:
     seg = next((e for e in reversed(run.read_jsonl("events.jsonl")) if e.get("type") == "room_pan"), None)
     if seg:
         sel = [f["path"] for f in frames if seg["start_ms"] <= f["ms"] <= seg.get("end_ms", 1e12)]
+    elif run.read_jsonl("events.jsonl"):
+        sel = []   # a real sweep without a room turn: do not guess the room from shelf frames
     elif run.has_stage("keyframes") and run.read_stage("keyframes").get("room_frames"):
         sel = run.read_stage("keyframes")["room_frames"]
     elif run.has_stage("items"):
@@ -130,7 +132,7 @@ def _book_scale(run: Run, depth_cache: dict) -> tuple[float | None, int]:
 def run(run: Run, settings: Settings) -> dict:
     paths = _pan_frames(run)
     if not paths:
-        review = [{"ref_id": "room", "reason": "No frames from the room turn; room not measured"}]
+        review = [{"ref_id": "room", "reason": "No room turn was filmed; room not measured"}]
         run.write_stage("room", {"room": {"scale_method": "", "confidence": 0}, "diagnostics": {"pan_frames": []},
                                  "review": review})
         return {"room": None, "reason": review[0]["reason"]}
@@ -153,7 +155,13 @@ def run(run: Run, settings: Settings) -> dict:
         world.append(pw)
         low.append(pw[rows > 0.65 * h])
     P = np.vstack(world)
-    n, d, _ = fit_plane_ransac(np.vstack(low))
+    floor_pts = np.vstack(low)
+    if len(floor_pts) < 200:
+        review = [{"ref_id": "room", "reason": "Too little floor visible in the room-turn frames; room not measured"}]
+        run.write_stage("room", {"room": {"scale_method": "", "confidence": 0}, "diagnostics": {"pan_frames": paths},
+                                 "review": review})
+        return {"room": None, "reason": review[0]["reason"]}
+    n, d, _ = fit_plane_ransac(floor_pts)
     if n[1] > 0:                  # camera y points down; make the floor normal point up
         n, d = -n, -d
     heights = P @ n + d
@@ -161,6 +169,11 @@ def run(run: Run, settings: Settings) -> dict:
     fwd /= np.linalg.norm(fwd)
     right = np.cross(fwd, n)
     wall = (heights > 0.3) & (heights < 2.0)
+    if wall.sum() < 50:
+        review = [{"ref_id": "room", "reason": "No wall points found in the room-turn frames; room not measured"}]
+        run.write_stage("room", {"room": {"scale_method": "", "confidence": 0}, "diagnostics": {"pan_frames": paths},
+                                 "review": review})
+        return {"room": None, "reason": review[0]["reason"]}
     fp = footprint(np.stack([P[wall] @ right, P[wall] @ fwd], -1))
     coverage = _coverage_deg(Rs, n, hfov)
 

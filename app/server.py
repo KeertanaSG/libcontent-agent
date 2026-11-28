@@ -68,6 +68,8 @@ class SweepSession:
         self.latest_frame: tuple[int, str, float] | None = None   # (ms, path, blur)
         self.inventory = {"shelves": {}, "items": []}
         self.pipeline_started = False
+        self.progress: dict[str, dict] = {}   # stage -> {"status", "error"} (polled by upload clients)
+        self.done_payload: dict | None = None
         self.last_input = time.monotonic()   # last audio/video from the phone (keepalive)
         self.run.write_json("sweep.json", {
             "id": sweep_id, "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -82,6 +84,10 @@ class SweepSession:
         return record
 
     async def send(self, msg: dict) -> None:
+        if msg.get("type") == "pipeline":
+            self.progress[msg["stage"]] = {"status": msg.get("status", "running"), "error": msg.get("error")}
+        elif msg.get("type") == "done":
+            self.done_payload = msg
         if self.ws is not None:
             try:
                 await self.ws.send_json(msg)
@@ -138,7 +144,7 @@ class SweepSession:
             cov = self.coverage()
             self.shelf, self.turn_start_ms = None, self.now_ms()
             self.event({"type": "room_turn_start"})
-            return {"ok": True, "coverage": cov["message"]}
+            return {"ok": True, "coverage": cov["message"], "missing": cov["missing"], "thin": cov["thin"]}
         if name == "end_room_turn":
             start = self.turn_start_ms if self.turn_start_ms is not None else max(0, self.now_ms() - 30000)
             self.event({"type": "room_pan", "start_ms": start, "end_ms": self.now_ms()})
@@ -147,7 +153,7 @@ class SweepSession:
             cov = self.coverage()
             if not cov["ok"] and not args.get("confirmed_complete"):
                 # Give the user one chance to fill gaps while still in the room; the agent can confirm and call again.
-                return {"ok": False, "coverage": cov["message"],
+                return {"ok": False, "coverage": cov["message"], "missing": cov["missing"], "thin": cov["thin"],
                         "next": "Tell the user what is missing. If they film it, continue; if they say there is no "
                                 "such shelf, call finish_sweep again with confirmed_complete=true."}
             asyncio.create_task(self.finish())
@@ -158,6 +164,61 @@ class SweepSession:
         cov = coverage_report(self.run.read_jsonl("events.jsonl"), self.run.read_jsonl("frames/index.jsonl"))
         self.event({"type": "coverage_check", **{k: cov[k] for k in ("missing", "thin", "recapture_pending", "ok")}})
         return cov
+
+    def ingest_upload(self, shelf_files: list[tuple[str, bytes]], room_file: tuple[str, bytes] | None) -> dict:
+        """Upload mode: each shelf file (photo or video) becomes one shelf U1, U2...; an optional room video becomes the
+        room turn. Videos are sampled at 3 frames/s like a live sweep. Events are written on one timeline so the
+        normal pipeline (keyframes -> shelves -> ...) runs unchanged."""
+        from claimagent.ingest_video import frame_quality
+        up = self.run.root / "uploads"
+        up.mkdir(exist_ok=True)
+        t = 0
+        counts = {}
+
+        def add_frame(img: np.ndarray, shelf: str | None) -> None:
+            nonlocal t
+            rel = f"frames/f_{t:09d}.jpg"
+            cv2.imwrite(str(self.run.root / rel), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
+            self.run.append_jsonl("frames/index.jsonl", {"ms": t, "path": rel, "w": img.shape[1], "h": img.shape[0],
+                                                         **frame_quality(img), "shelf": shelf})
+            t += 333
+
+        def add_file(name: str, data: bytes, shelf: str | None) -> int:
+            path = up / f"{len(list(up.iterdir())):02d}_{Path(name).name}"
+            path.write_bytes(data)
+            img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+            if img is not None:                       # a photo
+                add_frame(img, shelf)
+                return 1
+            cap, n, next_ms = cv2.VideoCapture(str(path)), 0, 0.0
+            while True:
+                ok, frame = cap.read()
+                if not ok:
+                    break
+                ms = cap.get(cv2.CAP_PROP_POS_MSEC)
+                if ms + 1e-6 < next_ms:
+                    continue
+                next_ms += 333
+                add_frame(frame, shelf)
+                n += 1
+            cap.release()
+            if n == 0:
+                raise HTTPException(status_code=400, detail=f"{name}: not a readable photo or video")
+            return n
+
+        for i, (name, data) in enumerate(shelf_files, start=1):
+            label = f"U{i}"
+            self.run.append_jsonl("events.jsonl", {"ms": t, "type": "set_shelf", "shelf": label})
+            counts[label] = add_file(name, data, label)
+        if room_file:
+            start = t
+            counts["room"] = add_file(*room_file, None)
+            self.run.append_jsonl("events.jsonl", {"ms": start, "type": "room_pan", "start_ms": start, "end_ms": t})
+        self.run.append_jsonl("events.jsonl", {"ms": t, "type": "finish"})
+        meta = self.run.read_json("sweep.json")
+        meta.update(device="upload: " + meta.get("device", ""), duration_s=0, mode="upload")
+        self.run.write_json("sweep.json", meta)
+        return counts
 
     # ------------------------------------------------------------------ capture monitor
     async def on_quality(self, q: dict) -> None:
@@ -210,7 +271,8 @@ class SweepSession:
             return
         self.pipeline_started = True
         end = self.now_ms()
-        self.event({"type": "finish"})
+        if (self.run.read_json("sweep.json") or {}).get("mode") != "upload":
+            self.event({"type": "finish"})
         meta = self.run.read_json("sweep.json")
         meta["duration_s"] = round(end / 1000, 1)
         self.run.write_json("sweep.json", meta)
@@ -248,12 +310,18 @@ class SweepSession:
         await asyncio.to_thread(stage, "report")
         secs = round(time.monotonic() - t0, 1)
         summary = summary_text(self.run, secs)
+        packet = self.run.read_json("claim_packet.json") or {}
         await self.send({"type": "done", "summary": summary, "seconds": secs,
-                         "report": f"/open/{self.id}?token={self.token}"})
+                         "report": f"/open/{self.id}?token={self.token}",
+                         "json": f"/open/{self.id}?token={self.token}&file=claim_packet.json",
+                         "totals": packet.get("totals", {}), "currency": packet.get("sweep", {}).get("currency", ""),
+                         "room": {k: packet.get("room", {}).get(k) for k in ("floor_area_m2", "wall_area_m2", "confidence")},
+                         "items": len(packet.get("items", [])), "review": len(packet.get("review_queue", [])),
+                         "cost_usd": packet.get("run_stats", {}).get("cost_usd")})
         try:
             if self.live is not None:
                 await self.tell_agent(f"[SUMMARY] {summary}", force=True)
-            else:
+            elif self.ws is not None:          # live session dropped but the phone is still connected
                 await self.speak_once(summary)
         except Exception as e:  # the summary is on screen and in the report either way
             await self.send({"type": "note", "text": f"could not speak the summary: {type(e).__name__}"})
@@ -451,9 +519,11 @@ def _authorised(sid: str, request: Request) -> SweepSession:
 
 
 @app.get("/open/{sid}")
-def open_report(sid: str, token: str) -> RedirectResponse:
+def open_report(sid: str, token: str, file: str = "report.html") -> RedirectResponse:
     _session(sid, token)
-    resp = RedirectResponse(f"/runs/{sid}/report.html")
+    if file not in ("report.html", "claim_packet.json"):
+        raise HTTPException(status_code=404)
+    resp = RedirectResponse(f"/runs/{sid}/{file}")
     resp.set_cookie(f"tok_{sid}", token, httponly=True, samesite="lax")
     return resp
 
@@ -465,6 +535,38 @@ def run_file(sid: str, path: str, request: Request) -> FileResponse:
     if s.run.root.resolve() not in target.parents or not target.is_file():
         raise HTTPException(status_code=404)
     return FileResponse(target)
+
+
+@app.post("/api/upload")
+async def upload_sweep(request: Request, shelves: list[UploadFile] = File(...), room: UploadFile | None = File(None),
+                       country: str = Form("IN")) -> dict:
+    """Upload mode (testing, or when a live sweep is not possible): one photo or video per shelf, optional room video."""
+    if not shelves or len(shelves) > 30:
+        raise HTTPException(status_code=400, detail="send 1-30 shelf files")
+    sid = f"{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:4]}"
+    s = SweepSession(sid, request.headers.get("user-agent", "")[:200])
+    SESSIONS[sid] = s
+    cc = country.upper() if country.upper() in LOCALES else s.settings.country
+    meta = s.run.read_json("sweep.json")
+    meta.update(country=cc, currency=locale_for(cc).currency)
+    s.run.write_json("sweep.json", meta)
+    shelf_data = [(f.filename or "file", await f.read()) for f in shelves]
+    room_data = (room.filename or "room", await room.read()) if room is not None and room.filename else None
+    counts = await asyncio.to_thread(s.ingest_upload, shelf_data, room_data)
+    s.loop = asyncio.get_running_loop()
+    asyncio.create_task(s.finish())
+    return {"sweep_id": sid, "token": s.token, "frames": counts}
+
+
+@app.get("/api/sweeps/{sid}/status")
+def sweep_status(sid: str, token: str) -> dict:
+    s = _session(sid, token)
+    return {"stages": s.progress, "done": s.done_payload, "started": s.pipeline_started}
+
+
+@app.get("/marker")
+def marker() -> FileResponse:
+    return FileResponse(Path(__file__).resolve().parent.parent / "assets" / "marker_10cm.pdf", media_type="application/pdf")
 
 
 @app.get("/api/health")
