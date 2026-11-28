@@ -342,7 +342,8 @@ class SweepSession:
         """If the live session dropped, open a short new one only to read the summary aloud to the phone."""
         cfg = types.LiveConnectConfig(
             response_modalities=["AUDIO"], output_audio_transcription=types.AudioTranscriptionConfig(),
-            system_instruction="Read the user's text aloud in English, exactly, warmly, without changing any number.",
+            system_instruction=("Read the user's text aloud in English, exactly, without changing any number, in the same "
+                                "calm, friendly voice and pace as the rest of the session."),
             speech_config=types.SpeechConfig(language_code=self.settings.live_language, voice_config=types.VoiceConfig(
                 prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=self.settings.live_voice))))
         client = genai.Client(api_key=self.settings.google_api_key,
