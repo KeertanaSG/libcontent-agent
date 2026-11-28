@@ -86,7 +86,9 @@ def live_config(voice: str, language: str = "en-US") -> types.LiveConnectConfig:
         # Spanish book titles were on camera.
         speech_config=types.SpeechConfig(language_code=language, voice_config=types.VoiceConfig(
             prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice))),
-        input_audio_transcription=types.AudioTranscriptionConfig(),
+        # Lock speech recognition to the user's language. With auto-detection, English speech (and the agent's own
+        # voice leaking from laptop speakers) was transcribed as Portuguese, German and Spanish.
+        input_audio_transcription=types.AudioTranscriptionConfig(language_codes=[language]),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         realtime_input_config=types.RealtimeInputConfig(
             activity_handling=types.ActivityHandling.START_OF_ACTIVITY_INTERRUPTS),
