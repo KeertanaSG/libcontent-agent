@@ -31,7 +31,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from google import genai
 from google.genai import types
 
@@ -577,11 +577,18 @@ def health() -> dict:
                      "serper": bool(s.serper_api_key), "google_books": bool(os.getenv("GOOGLE_BOOKS_API_KEY"))}}
 
 
+NO_CACHE = {"Cache-Control": "no-store, max-age=0"}
+
+
 @app.get("/")
-def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+def index() -> HTMLResponse:
+    """The page is never cached, and the script URL carries the file's modification time, so a browser can never
+    pair a new page with an old script (a stale cached copy showed the previous UI during testing)."""
+    version = int((STATIC / "app.js").stat().st_mtime)
+    html = (STATIC / "index.html").read_text().replace('src="/app.js"', f'src="/app.js?v={version}"')
+    return HTMLResponse(html, headers=NO_CACHE)
 
 
 @app.get("/app.js")
 def js() -> FileResponse:
-    return FileResponse(STATIC / "app.js", media_type="text/javascript")
+    return FileResponse(STATIC / "app.js", media_type="text/javascript", headers=NO_CACHE)
