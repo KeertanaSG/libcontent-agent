@@ -65,6 +65,7 @@ class Settings:
     # No 3.x "pro" model is served to this key (checked 2026-11-27). Block 2 compares candidates; winner goes here.
     vision_model: str = field(default_factory=lambda: os.getenv("VISION_MODEL", "gemini-3.8-flash"))
     live_voice: str = field(default_factory=lambda: os.getenv("LIVE_VOICE", "Kore"))
+    live_language: str = field(default_factory=lambda: os.getenv("LIVE_LANGUAGE", "en-US"))
     # Block 2 result (easy crops, 2026-11-27): Haiku 5.5 gave confident wrong titles ("Amores perros" for "Amarres perros");
     # Sonnet 5.5 and Opus 5.5 gave none. Sonnet reads every spine; Opus re-reads only uncertain/unmatched ones.
     spine_read_model: str = field(default_factory=lambda: os.getenv("SPINE_READ_MODEL", "claude-sonnet-5-5"))

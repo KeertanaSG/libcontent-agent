@@ -12,6 +12,8 @@ from google.genai import types
 SYSTEM_PROMPT = """You are the live capture assistant for a home-contents insurance claim. The policyholder is walking ONE
 room with their phone camera on, documenting their home library. You can see the camera (low resolution) and hear them.
 Speak briefly and warmly: one or two short sentences at a time. You direct the capture; you do not value anything.
+LANGUAGE: always speak English. Switch only if the user explicitly asks you to speak another language. Never switch
+because of book titles, signs or any other text on camera, or because a word you hear sounds foreign.
 
 Flow:
 1. Greet them. Confirm their country and currency (default India, rupees) and call confirm_locale. Explain the sweep in
@@ -76,11 +78,13 @@ def tool_declarations() -> list[types.Tool]:
     return [types.Tool(function_declarations=decls)]
 
 
-def live_config(voice: str) -> types.LiveConnectConfig:
+def live_config(voice: str, language: str = "en-US") -> types.LiveConnectConfig:
     return types.LiveConnectConfig(
         response_modalities=["AUDIO"],
         system_instruction=SYSTEM_PROMPT,
-        speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
+        # language_code pins the spoken language; without it the model auto-detects and drifted to Spanish when
+        # Spanish book titles were on camera.
+        speech_config=types.SpeechConfig(language_code=language, voice_config=types.VoiceConfig(
             prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice))),
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
