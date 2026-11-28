@@ -3,46 +3,174 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
 <title>Library Claim Sweep</title>
 <style>
-  :root { --bg: #fff; --fg: #111; --muted: #666; --line: #ddd; --ok: #1a7f37; --warn: #b35900; --chip: #f2f2f2; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #111; --fg: #eee; --muted: #999; --line: #333; --chip: #222; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
-  header { padding: 10px 16px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-  h1 { font-size: 16px; margin: 0; }
-  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); }
-  button.primary { background: #1f6feb; color: #fff; border-color: #1f6feb; }
-  #videoWrap { position: relative; background: #000; }
-  video { width: 100%; max-height: 52vh; object-fit: contain; display: block; }
-  #chips { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
-  .chip { background: rgba(0,0,0,.6); color: #fff; padding: 3px 8px; border-radius: 12px; font-size: 12px; }
-  .chip.warn { background: rgba(179,89,0,.85); }
-  main { padding: 8px 16px 40px; display: grid; gap: 12px; }
-  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 8px 0 4px; }
-  #transcript div { margin: 2px 0; } .agent { color: var(--fg); } .user { color: var(--muted); } .note { color: var(--warn); font-size: 13px; }
-  .shelf { border-bottom: 1px solid var(--line); padding: 4px 0; } .shelf .titles { color: var(--muted); font-size: 13px; }
-  #summary { padding: 10px; border: 1px solid var(--ok); border-radius: 8px; display: none; }
-  .prov { font-size: 11px; color: var(--muted); }
+  :root {
+    --bg: #0b0d10; --panel: #15181d; --panel2: #1d2127; --fg: #f2f4f7; --muted: #9aa3ad; --line: #2a2f36;
+    --accent: #3b82f6; --accent-fg: #fff; --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444;
+    --radius: 14px; --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg);
+               font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  button { font: inherit; cursor: pointer; border: 0; touch-action: manipulation; user-select: none;
+           transition: transform .06s ease, filter .06s ease; }
+  button:active:not(:disabled) { transform: scale(.97); filter: brightness(.9); }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .screen { position: fixed; inset: 0; display: none; }
+  .screen.active { display: flex; }
+
+  /* ---------- start ---------- */
+  #start { flex-direction: column; justify-content: center; align-items: center; padding: 24px 16px calc(24px + var(--safe-b)); }
+  .card { width: 100%; max-width: 440px; }
+  .brand { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  h1 { font-size: 28px; line-height: 1.15; margin: 0 0 18px; }
+  ol.steps { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 12px; }
+  ol.steps li { display: flex; gap: 12px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line);
+                border-radius: var(--radius); padding: 12px 14px; }
+  .num { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--panel2); color: var(--fg);
+         display: grid; place-items: center; font-size: 14px; font-weight: 600; }
+  .steps b { display: block; } .steps span { color: var(--muted); font-size: 14px; }
+  .btn-primary { width: 100%; height: 56px; border-radius: 16px; background: var(--accent); color: var(--accent-fg);
+                 font-size: 18px; font-weight: 600; }
+  .btn-primary:disabled { opacity: .55; }
+  .fine { color: var(--muted); font-size: 13px; text-align: center; margin-top: 12px; }
+  .error { color: var(--bad); font-size: 14px; margin-top: 12px; display: none; text-align: center; }
+
+  /* ---------- sweep ---------- */
+  #sweep { flex-direction: column; background: #000; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .topbar { position: relative; z-index: 2; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+            padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+            background: linear-gradient(rgba(0,0,0,.65), rgba(0,0,0,0)); }
+  .pill { background: rgba(20,22,26,.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+          border: 1px solid rgba(255,255,255,.12); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px;
+          display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .pill.ok::before, .pill.warn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+  .pill.ok::before { background: var(--ok); } .pill.warn::before { background: var(--warn); }
+  .pill.warn { border-color: rgba(245,158,11,.6); }
+  .spacer { flex: 1; }
+  .captions { position: relative; z-index: 2; margin-top: auto; padding: 16px 16px 12px;
+              background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.78) 35%); }
+  #agentLine { font-size: 20px; line-height: 1.35; font-weight: 500; min-height: 1.35em; text-shadow: 0 1px 3px #000; }
+  #userLine { font-size: 15px; color: #cfd5dc; margin-top: 6px; min-height: 1.2em; }
+  #noteLine { font-size: 14px; color: var(--warn); margin-top: 6px; min-height: 1em; }
+  .controls { position: relative; z-index: 2; display: flex; gap: 10px; padding: 8px 16px calc(14px + var(--safe-b));
+              background: rgba(0,0,0,.78); }
+  .btn-ghost { flex: 1; height: 52px; border-radius: 14px; background: rgba(255,255,255,.1); color: #fff;
+               border: 1px solid rgba(255,255,255,.18); font-size: 16px; }
+  .btn-finish { flex: 1.2; height: 52px; border-radius: 14px; background: #fff; color: #000; font-size: 16px; font-weight: 600; }
+
+  /* ---------- sheets ---------- */
+  .sheet-wrap { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.5); display: none; align-items: flex-end; }
+  .sheet-wrap.open { display: flex; }
+  .sheet { width: 100%; max-height: 78vh; overflow: auto; background: var(--panel); border-radius: 20px 20px 0 0;
+           padding: 10px 16px calc(18px + var(--safe-b)); border-top: 1px solid var(--line); }
+  @media (min-width: 720px) { .sheet { max-width: 560px; margin: 0 auto; border-radius: 20px; margin-bottom: 24px; } }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+  .sheet h2 { font-size: 18px; margin: 0 0 4px; } .sheet p { color: var(--muted); margin: 0 0 14px; font-size: 15px; }
+  .row { display: flex; gap: 10px; } .row > * { flex: 1; }
+  .btn-secondary { height: 50px; border-radius: 14px; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); }
+  .btn-link { background: none; color: var(--muted); text-decoration: underline; padding: 12px 0 0; width: 100%; font-size: 14px; }
+  .shelf { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .shelf:last-child { border-bottom: 0; }
+  .shelf b { font-size: 16px; } .shelf .titles { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .count { color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tag { font-size: 12px; color: var(--muted); }
+  .section-label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 4px; }
+  #transcript div { padding: 4px 0; font-size: 14px; } #transcript .user { color: var(--muted); }
+
+  /* ---------- packet ---------- */
+  #packet { flex-direction: column; align-items: center; padding: 28px 16px calc(24px + var(--safe-b)); overflow: auto; }
+  ul.stages { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 2px; }
+  ul.stages li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; color: var(--muted); }
+  ul.stages li.running { background: var(--panel); color: var(--fg); }
+  ul.stages li.done { color: var(--fg); } ul.stages li.error { color: var(--bad); }
+  .ico { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: 0 0 22px; position: relative; }
+  li.running .ico { border-color: var(--accent); border-top-color: transparent; animation: spin .9s linear infinite; }
+  li.done .ico { background: var(--ok); border-color: var(--ok); }
+  li.done .ico::after { content: ""; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid #fff;
+                        border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  li.error .ico { background: var(--bad); border-color: var(--bad); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .stage-sub { font-size: 13px; color: var(--muted); }
+  #summaryBox { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+                padding: 16px; margin-bottom: 16px; font-size: 15px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Library claim sweep</h1>
-  <div><button id="start" class="primary">Start sweep</button> <button id="finish" disabled>Finish</button></div>
-</header>
-<div id="videoWrap">
+
+<!-- 1. start -->
+<section class="screen active" id="start">
+  <div class="card">
+    <div class="brand">Home contents claim</div>
+    <h1>Inventory your library in one walk</h1>
+    <ol class="steps">
+      <li><div class="num">1</div><div><b>Place the marker</b><span>Tape the printed square flat on the front edge of one shelf.</span></div></li>
+      <li><div class="num">2</div><div><b>Follow the voice</b><span>Walk shelf by shelf. The assistant tells you where to point and when to slow down.</span></div></li>
+      <li><div class="num">3</div><div><b>Turn once at the end</b><span>Stand in the middle and turn slowly all the way round, then tilt up to the ceiling.</span></div></li>
+    </ol>
+    <button class="btn-primary" id="startBtn">Start sweep</button>
+    <div class="fine">Uses your camera and microphone. About 3 minutes.</div>
+    <div class="error" id="startErr"></div>
+  </div>
+</section>
+
+<!-- 2. sweep -->
+<section class="screen" id="sweep">
   <video id="video" playsinline muted></video>
-  <div id="chips"><span class="chip" id="chipShelf">no shelf</span><span class="chip" id="chipQ">camera off</span>
-    <span class="chip" id="chipFrames">0 frames</span></div>
-</div>
-<main>
-  <section id="summary"></section>
-  <section><h2>Agent</h2><div id="transcript"></div></section>
-  <section><h2>Live inventory <span class="prov">(provisional; verified after the sweep)</span></h2>
-    <div id="shelves"></div><div id="items"></div></section>
-  <section><h2>Packet</h2><div id="pipeline" class="prov">Starts when the sweep finishes.</div></section>
-</main>
+  <div class="topbar">
+    <span class="pill"><span class="dot"></span><span id="timer">0:00</span></span>
+    <span class="pill" id="shelfPill">Getting ready</span>
+    <span class="pill ok" id="qualityPill">Camera OK</span>
+    <span class="spacer"></span>
+    <span class="pill" id="framesPill">0 photos</span>
+  </div>
+  <div class="captions">
+    <div id="agentLine">Connecting to your assistant…</div>
+    <div id="userLine"></div>
+    <div id="noteLine"></div>
+  </div>
+  <div class="controls">
+    <button class="btn-ghost" id="invBtn">Inventory <span id="invCount"></span></button>
+    <button class="btn-finish" id="finishBtn">Finish sweep</button>
+  </div>
+</section>
+
+<!-- 3. packet -->
+<section class="screen" id="packet">
+  <div class="card">
+    <div class="brand">Building your claim packet</div>
+    <h1 id="packetTitle">Checking what we captured</h1>
+    <div id="summaryBox"></div>
+    <ul class="stages" id="stages"></ul>
+    <button class="btn-primary" id="openBtn" style="display:none">Open claim packet</button>
+    <button class="btn-link" id="againBtn" style="display:none">Start a new sweep</button>
+  </div>
+</section>
+
+<!-- sheets -->
+<div class="sheet-wrap" id="invSheet"><div class="sheet">
+  <div class="grab"></div>
+  <h2>Live inventory</h2>
+  <p>Provisional counts while you film. Titles are verified against book catalogues after the sweep.</p>
+  <div id="shelves"></div>
+  <div class="section-label">Other items</div><div id="items" class="tag">None yet</div>
+  <div class="section-label">Conversation</div><div id="transcript"></div>
+  <button class="btn-secondary" style="width:100%;margin-top:14px" data-close>Back to camera</button>
+</div></div>
+
+<div class="sheet-wrap" id="finishSheet"><div class="sheet">
+  <div class="grab"></div>
+  <h2>Finish the sweep?</h2>
+  <p>Your assistant will check for missed shelves and the room turn before building the packet.</p>
+  <div class="row"><button class="btn-secondary" data-close>Keep filming</button>
+    <button class="btn-primary" id="confirmFinish" style="height:50px;font-size:16px">Finish now</button></div>
+</div></div>
+
 <script src="/app.js"></script>
 </body>
 </html>

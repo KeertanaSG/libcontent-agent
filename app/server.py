@@ -218,13 +218,16 @@ class SweepSession:
         settings = dataclasses.replace(get_settings(), country=meta.get("country", self.settings.country))
 
         def stage(name: str):
-            asyncio.run_coroutine_threadsafe(self.send({"type": "pipeline", "stage": name}), self.loop)
+            asyncio.run_coroutine_threadsafe(self.send({"type": "pipeline", "stage": name, "status": "running"}), self.loop)
             try:
-                return run_stage(name, self.run, settings)
+                result = run_stage(name, self.run, settings)
+                asyncio.run_coroutine_threadsafe(self.send({"type": "pipeline", "stage": name, "status": "done"}), self.loop)
+                return result
             except Exception as e:  # keep going: assemble treats a failed stage as empty and the report says so
                 self.event({"type": "stage_error", "stage": name, "error": f"{type(e).__name__}: {e}"[:300]})
                 asyncio.run_coroutine_threadsafe(self.send(
-                    {"type": "pipeline", "stage": name, "error": f"{type(e).__name__}: {str(e)[:120]}"}), self.loop)
+                    {"type": "pipeline", "stage": name, "status": "error",
+                     "error": f"{type(e).__name__}: {str(e)[:120]}"}), self.loop)
 
         compare = dataclasses.replace(settings, country=settings.compare_country.upper())
 
@@ -271,8 +274,8 @@ class SweepSession:
         """If the live session dropped, open a short new one only to read the summary aloud to the phone."""
         cfg = types.LiveConnectConfig(
             response_modalities=["AUDIO"], output_audio_transcription=types.AudioTranscriptionConfig(),
-            system_instruction="Read the user's text aloud exactly, warmly, without changing any number.",
-            speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
+            system_instruction="Read the user's text aloud in English, exactly, warmly, without changing any number.",
+            speech_config=types.SpeechConfig(language_code=self.settings.live_language, voice_config=types.VoiceConfig(
                 prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=self.settings.live_voice))))
         client = genai.Client(api_key=self.settings.google_api_key,
                               http_options=types.HttpOptions(api_version=self.settings.live_api_version))
@@ -363,7 +366,7 @@ async def live_ws(websocket: WebSocket, sid: str) -> None:
     client = genai.Client(api_key=settings.google_api_key,
                           http_options=types.HttpOptions(api_version=settings.live_api_version))
     try:
-        async with client.aio.live.connect(model=settings.live_model, config=live_config(settings.live_voice)) as live:
+        async with client.aio.live.connect(model=settings.live_model, config=live_config(settings.live_voice, settings.live_language)) as live:
             s.live = live
             await live.send_client_content(turns=types.Content(role="user", parts=[types.Part(
                 text="[APP] The user has opened the app and the camera is on. Greet them and begin.")]), turn_complete=True)
@@ -385,8 +388,20 @@ async def live_ws(websocket: WebSocket, sid: str) -> None:
                     elif kind == "text":
                         await live.send_client_content(turns=types.Content(role="user", parts=[types.Part(text=msg["text"][:500])]),
                                                        turn_complete=True)
+                    elif kind == "finish" and s.pipeline_started:
+                        pass  # already finishing (agent called finish_sweep, or a second tap)
                     elif kind == "finish":
+                        # The user tapped Finish: capture has already stopped on the phone. Record coverage gaps
+                        # for the review queue, let the agent say one line, and build the packet.
+                        s.coverage()
+                        s.shelf = None
                         asyncio.create_task(s.finish())
+                        try:
+                            await s.tell_agent("[APP] The user tapped Finish and the camera is off. In one short "
+                                               "sentence, say the packet is being prepared and you will read the "
+                                               "summary shortly. Do not ask them to film anything else.", force=True)
+                        except Exception:
+                            pass
 
             async def from_gemini():
                 while True:
