@@ -4,6 +4,27 @@ This is **not** the submission ground truth; that has to come from a real room. 
 reading and counting work on shelves the system was never tuned on. To reproduce: `eval/bench.py` (datasets are
 downloaded into `datasets/`, which git ignores).
 
+## Summary against the brief's pass bars (development data, not the submission ground truth)
+
+The graded numbers will come from the real room's ground truth. This table shows where each capability stands on the
+public and synthetic data used tonight.
+
+| # | Capability | Brief's bar | Result on development data | Data |
+|---|---|---|---|---|
+| 1 | Live sweep agent | Live voice, directs capture, packet within 5 min | End-to-end text-driven session: right tools (locale, shelf, owner fact, finish); packet in 74 s; summary read from the packet | `spikes/smoke_live.py` |
+| 2 | Book count | Within 5% | Shelf photos: 6.7–8.1% mean error on originals (4 runs), 8.4% across 126 cases incl. blur, glare, tilt. Hand-counted crops: 16/16, 20/20 | Open Shelves |
+| 2 | Titles | ≥ 70% correct, ≤ 3% wrong | Reading: 90.2% correct, 0.8% wrong (273 spines). Catalogue match: 67.3% correct, 2.0% wrong, 30.7% unidentified (150 spines) | book-spine-ocr |
+| 2 | Spine dimensions | Within 15% on 20 | Not measurable without a real room (needs the marker and a tape) | — |
+| 3 | Book prices | Within 25% of a hand check on 15 | Not measurable without hand checks. On 30 real books: 28/30 priced in India and 25/30 in the US, every price traceable, no used price above new | `eval/price_check.py` |
+| 4 | Non-book items | ≥ 80% found, right category | 81% (25/31 labelled items, 3 homes) | ARKitScenes |
+| 5 | Floor area | Within 10% | Held-out: +14.5% and +15.4% on clean rooms; +60% on open plan (flagged); −34% where a far wall was missed; 1 of 5 withheld | ARKitScenes |
+| 5 | Wall area | Within 15% | Held-out: within 15% on 3 of 4 measured rooms (+1.4%, +3.2%, +3.8%) | ARKitScenes |
+| 5 | Room height | — | Held-out: within 3% on 4 of 4 | ARKitScenes |
+| 6 | Claim packet | Totals add up; every figure traceable | 12 of 12 saved packets pass `eval/check_packet.py`, which recomputes totals and checks frames on disk, price evidence and review references | all runs |
+| — | Time to packet | Under 5 min | 15–105 s | runs |
+
+Change history and rejected attempts: [CHANGELOG.md](CHANGELOG.md).
+
 ## Reading: one spine crop → title (quist99/book-spine-ocr, test split, all 273 crops; Sonnet 5.5)
 
 | | correct | confidently wrong | abstained | brief's bar |
