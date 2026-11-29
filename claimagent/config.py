@@ -73,6 +73,9 @@ class Settings:
     spine_tile_max_w: int = field(default_factory=lambda: int(os.getenv("SPINE_TILE_MAX_W", "800")))
     # Low-resolution shelf images are upscaled to at least this width before tiling (0 = off), so thin spines get pixels.
     spine_min_w: int = field(default_factory=lambda: int(os.getenv("SPINE_MIN_W", "1600")))
+    # 2 = a second reading pass with strips shifted by half a strip, merged with the first (spines cut at a strip edge in
+    # one pass sit mid-strip in the other)
+    spine_passes: int = field(default_factory=lambda: int(os.getenv("SPINE_PASSES", "1")))
     # One multi-frame call to list unique non-book items across the sweep (cross-frame de-duplication needs the
     # stronger model; it is a single call per sweep, so cost is small).
     items_model: str = field(default_factory=lambda: os.getenv("ITEMS_MODEL", "claude-opus-5-5"))

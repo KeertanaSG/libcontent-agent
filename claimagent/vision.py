@@ -205,6 +205,16 @@ class ClaudeSpineReader:
             img = cv2.resize(img, (int(w0 * up), int(h0 * up)), interpolation=cv2.INTER_CUBIC)
         h, w = img.shape[:2]
         boxes = vertical_tiles(w, h, self.settings.spine_tile_max_w)
+        if self.settings.spine_passes >= 2:
+            # second pass: same strip width, shifted by half a strip (plus one full-width strip when the image fits
+            # in one tile, so a small image still gets a second independent look)
+            tw = boxes[0][2] - boxes[0][0]
+            if len(boxes) > 1:
+                off = tw // 2
+                boxes = boxes + [(max(0, x0 - off), y0, min(w, x1 - off), y1) for x0, y0, x1, y1 in boxes[1:]] + \
+                    [(max(0, boxes[-1][2] - off - tw // 2), 0, w, h)]
+            else:
+                boxes = boxes + [(0, 0, w, h)]
 
         def one(box):
             x0, y0, x1, y1 = box
@@ -226,6 +236,8 @@ class ClaudeSpineReader:
         with ThreadPoolExecutor(max_workers=8) as pool:
             pieces = [b for tile in pool.map(one, boxes) for b in tile]
         books = merge_pieces(pieces) if len(boxes) > 1 else pieces
+        if self.settings.spine_passes >= 2 and len(boxes) == 2 and boxes[0] == boxes[1]:
+            books = merge_pieces(pieces)
         if up != 1.0:  # report boxes in the caller's pixel coordinates
             for b in books:
                 b["bbox_px"] = [round(v / up, 1) for v in b["bbox_px"]]

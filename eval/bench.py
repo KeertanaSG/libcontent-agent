@@ -236,14 +236,20 @@ def run_identify(limit: int) -> dict:
     return report
 
 
-def run_counting(limit: int, tile_w: int | None = None, min_w: int | None = None, tag: str = "") -> dict:
-    items = json.loads((BENCH / "counting.json").read_text())[:limit]
+def run_counting(limit: int, tile_w: int | None = None, min_w: int | None = None, tag: str = "",
+                 cases: list[str] | None = None, passes: int | None = None) -> dict:
+    items = json.loads((BENCH / "counting.json").read_text())
+    if cases:
+        items = [it for it in items if it["case"] in cases]
+    items = items[:limit]
     run = _bench_run()
     settings = get_settings()
     if tile_w:
         settings = dataclasses.replace(settings, spine_tile_max_w=tile_w)
     if min_w is not None:
         settings = dataclasses.replace(settings, spine_min_w=min_w)
+    if passes is not None:
+        settings = dataclasses.replace(settings, spine_passes=passes)
     reader = ClaudeSpineReader(settings, run)
 
     def one(it):
@@ -268,7 +274,8 @@ def run_counting(limit: int, tile_w: int | None = None, min_w: int | None = None
     summary["ALL"] = {"n": len(allv), "mean_abs_err_pct": round(float(np.mean(np.abs(allv))), 1),
                       "mean_signed_err_pct": round(float(np.mean(allv)), 1),
                       "within_5pct": round(float(np.mean(np.abs(allv) <= 5)), 2)} if allv else {}
-    report = {"settings": {"spine_tile_max_w": settings.spine_tile_max_w, "spine_min_w": settings.spine_min_w},
+    report = {"settings": {"spine_tile_max_w": settings.spine_tile_max_w, "spine_min_w": settings.spine_min_w,
+                           "spine_passes": settings.spine_passes},
               "errors": sum(1 for r in rows if r["error"]), "by_case": summary, "rows": rows, "cost": summarize(run)}
     (BENCH / f"report_counting{('_' + tag) if tag else ''}.json").write_text(json.dumps(report, indent=1))
     return report
@@ -281,6 +288,7 @@ def main() -> None:
     r = sub.add_parser("run"); r.add_argument("part", choices=["reading", "counting", "identify"])
     r.add_argument("--limit", type=int, default=100); r.add_argument("--model", default="claude-sonnet-5-5")
     r.add_argument("--tile-w", type=int); r.add_argument("--min-w", type=int); r.add_argument("--tag", default="")
+    r.add_argument("--cases", nargs="*"); r.add_argument("--passes", type=int)
     a = ap.parse_args()
     if a.cmd == "build":
         print("reading items:", build_reading())
@@ -292,7 +300,7 @@ def main() -> None:
         rep = run_reading(a.limit, a.model)
         print(json.dumps({k: v for k, v in rep.items() if k not in ("wrong_examples", "unreadable_but_titled")}, indent=1))
     else:
-        rep = run_counting(a.limit, a.tile_w, a.min_w, a.tag)
+        rep = run_counting(a.limit, a.tile_w, a.min_w, a.tag, a.cases, a.passes)
         print(json.dumps({"errors": rep["errors"], "by_case": rep["by_case"], "cost": rep["cost"]["cost_usd"]}, indent=1))
 
 

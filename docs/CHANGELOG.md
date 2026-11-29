@@ -226,3 +226,15 @@ described in [BENCHMARK.md](BENCHMARK.md).
 
 - **Caveat:** this choice used rooms from both the development and held-out sets. No blind room is left, so these
   numbers are optimistic. The real-room tape measure is the honest test.
+
+### Book count: what is left, and an inconclusive two-pass test
+- **Worst overcount is label noise.** The photo read as 31–33 against a label of 25 (IMG_4679) was checked by overlay.
+  The system's boxes sit on real separate spines with legible titles (two Comic-Con souvenir books, three Umbrella
+  Academy volumes). The human labels merge several thin books into one box and skip some at the edge. This isn't
+  tuned for.
+- **Undercount under motion blur is the real weakness:** −9.6% signed (repeat run on 56 cases: original 6.4%, blur
+  6.9%, motion 12.8%, far 7.9% mean absolute error).
+- **Tried: a second reading pass** with strips shifted by half a strip, merged with the first (`SPINE_PASSES=2`).
+  - On the 29 cases that finished, it was no better (10.6% against 8.5% on the same subset types).
+  - The other 27 calls failed because the **Anthropic credit balance ran out**, so the test is incomplete.
+  - The option stays **off** by default.
