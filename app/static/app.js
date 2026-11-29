@@ -59,6 +59,12 @@ $("#printLink").onclick = (e) => e.stopPropagation();
 $("#startBtn").onclick = async () => {
   const btn = $("#startBtn");
   btn.disabled = true; btn.innerHTML = "Starting…";
+  // Phone orientation for the room turn (measures how far the camera turned, even over blank walls). iOS asks for
+  // permission and only inside a tap, so request it first; if refused, the room falls back to image matching.
+  try { if (typeof DeviceOrientationEvent?.requestPermission === "function") await DeviceOrientationEvent.requestPermission(); } catch {}
+  window.addEventListener("deviceorientation", (e) => {
+    if (e.alpha != null && e.beta != null && e.gamma != null) S.orient = { a: e.alpha, b: e.beta, g: e.gamma };
+  });
   try { await getMedia(); } catch { btn.disabled = false; btn.innerHTML = `${icon("mic")}Start live sweep`; return; }
   S.ctx = new AudioContext();                                   // created inside the tap (iOS)
   const r = await fetch("/api/sweeps", { method: "POST" });
@@ -192,11 +198,13 @@ async function uploadLoop() {                                    // one upload i
       const scale = Math.min(1, 2560 / video.videoWidth);
       big.width = Math.round(video.videoWidth * scale); big.height = Math.round(video.videoHeight * scale);
       big.getContext("2d").drawImage(video, 0, 0, big.width, big.height);
+      const orient = S.orient && { ...S.orient, s: screen.orientation?.angle ?? window.orientation ?? 0 };  // at capture time
       const blob = await new Promise((r) => big.toBlob(r, "image/jpeg", 0.88));
       if (!S.filming) break;                                     // finish tapped while encoding: do not upload
       const fd = new FormData();
       fd.append("frame", blob, "f.jpg"); fd.append("ms", String(serverMs()));
       fd.append("blur", String(lastQ.blur)); fd.append("glare", String(lastQ.glare)); fd.append("motion", String(lastQ.motion));
+      if (orient) fd.append("orient", JSON.stringify(orient));
       try { await fetch(`/api/frames/${S.sid}`, { method: "POST", body: fd, headers: { "x-token": S.token } }); S.frames++; $("#framesN").textContent = S.frames; }
       catch { toast("A photo failed to upload; continuing."); }
     }

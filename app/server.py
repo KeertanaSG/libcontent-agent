@@ -39,6 +39,7 @@ from app.live import live_config
 from claimagent.cli import run_stage
 from claimagent.config import LOCALES, get_settings, locale_for
 from claimagent.coverage import coverage_report
+from claimagent.roomgeom import camera_to_world_from_device
 from claimagent.runs import Run
 from claimagent.vision import quick_read
 
@@ -403,7 +404,8 @@ async def create_sweep(request: Request) -> dict:
 
 @app.post("/api/frames/{sid}")
 async def upload_frame(sid: str, request: Request, frame: UploadFile = File(...), ms: int = Form(...),
-                       blur: float = Form(0), glare: float = Form(0), motion: float = Form(0)) -> dict:
+                       blur: float = Form(0), glare: float = Form(0), motion: float = Form(0),
+                       orient: str = Form("")) -> dict:
     s = _session(sid, request.headers.get("x-token"))
     data = await frame.read()
     if len(data) > 8_000_000 or not data.startswith(b"\xff\xd8"):
@@ -414,9 +416,16 @@ async def upload_frame(sid: str, request: Request, frame: UploadFile = File(...)
     if img is None:
         raise HTTPException(status_code=400, detail="frame could not be decoded")
     full_blur = float(cv2.Laplacian(cv2.resize(img, (640, int(640 * img.shape[0] / img.shape[1]))), cv2.CV_64F).var())
-    s.run.append_jsonl("frames/index.jsonl", {"ms": ms, "path": rel, "w": img.shape[1], "h": img.shape[0],
-                                              "blur_var": round(full_blur, 1), "glare_pct": glare, "motion": motion,
-                                              "shelf": s.shelf})
+    entry = {"ms": ms, "path": rel, "w": img.shape[1], "h": img.shape[0], "blur_var": round(full_blur, 1),
+             "glare_pct": glare, "motion": motion, "shelf": s.shelf}
+    if orient:   # phone orientation at capture -> camera rotation, used by the room stage for the turn
+        try:
+            o = json.loads(orient)
+            R = camera_to_world_from_device(float(o["a"]), float(o["b"]), float(o["g"]), float(o.get("s", 0)))
+            entry.update(orient=o, R_wc=np.round(R, 5).tolist())
+        except (ValueError, KeyError, TypeError):
+            pass
+    s.run.append_jsonl("frames/index.jsonl", entry)
     s.latest_frame = (ms, rel, full_blur)
     return {"ok": True}
 
