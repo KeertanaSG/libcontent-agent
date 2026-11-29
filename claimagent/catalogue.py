@@ -66,9 +66,12 @@ class Match:
     title_score: float
     author_score: float | None   # None when no author was visible on the spine
     publisher_match: bool
+    via_prefix: bool = False     # matched only as the first words of a longer catalogue title
 
 
-SUBTITLE_SPLIT = re.compile(r"[:;.(/]| - ")
+# A period starts a subtitle only after a real word ("Ensayos. Tomo II"), never inside an abbreviation ("U.S.",
+# "J.R.R."): splitting "How the U.S. Government Works" at "U." matched "How The U-boats Were Defeated" (benchmark).
+SUBTITLE_SPLIT = re.compile(r"[:;(/]| - |(?<=[^\W\d_]{2})\.(?=\s)")
 
 
 def _main(text: str) -> str:
@@ -112,7 +115,7 @@ def score_candidate(read_title: str, read_author: str, read_publisher: str, c: C
     if via_prefix and not author_ok and len(content_words(read_title)) < 3:
         return None  # short prefixes ("Historia de ...") match too many books without an author to confirm
     pub = bool(norm(read_publisher)) and bool(c.publisher) and fuzz.token_set_ratio(norm(read_publisher), norm(c.publisher)) >= 80
-    return Match(c, t, a, pub)
+    return Match(c, t, a, pub, via_prefix)
 
 
 def best_match(read_title: str, read_author: str, read_publisher: str, candidates: list[Candidate], s: Settings) -> tuple[Match | None, list[Match]]:
@@ -120,7 +123,9 @@ def best_match(read_title: str, read_author: str, read_publisher: str, candidate
     passing = [m for c in candidates if (m := score_candidate(read_title, read_author, read_publisher, c, s))]
     if not passing:
         return None, []
-    passing.sort(key=lambda m: (m.publisher_match, m.title_score, m.author_score or 0, bool(m.candidate.isbn13)), reverse=True)
+    # exact full-title matches beat prefix matches at the same score
+    passing.sort(key=lambda m: (m.publisher_match, m.title_score, not m.via_prefix, m.author_score or 0,
+                                bool(m.candidate.isbn13)), reverse=True)
     return passing[0], passing
 
 

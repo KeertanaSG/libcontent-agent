@@ -188,6 +188,54 @@ def run_reading(limit: int, model: str) -> dict:
     return report
 
 
+def run_identify(limit: int) -> dict:
+    """Spine crop -> reading -> catalogue match, scored against the dataset's title. A match whose title is not the
+    labelled one counts as a confidently wrong identification (the brief penalises those hardest)."""
+    from claimagent.catalogue import best_match, lookup
+    items = [it for it in json.loads((BENCH / "reading.json").read_text()) if norm(it["gt_title"])][:limit]
+    settings = get_settings()
+    run = _bench_run()
+    reader = ClaudeSpineReader(settings, run)
+
+    def one(it):
+        try:
+            r = reader.reread_spine(cv2.imread(str(BENCH / it["image"])))
+            if not norm(r.title):
+                return it, r, None, "no title read"
+            cands, _, errors = lookup(r.title, r.author)
+            m, _ = best_match(r.title, r.author, r.publisher, cands, settings)
+            return it, r, m, ";".join(errors)
+        except Exception as e:
+            return it, None, None, type(e).__name__
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(one, items))
+    stats, rows = defaultdict(int), []
+    for it, r, m, note in results:
+        stats["n"] += 1
+        if r is None:
+            stats["errors"] += 1
+            continue
+        if m is None:
+            stats["unidentified"] += 1
+            rows.append({"id": it["id"], "gt": it["gt_title"], "read": r.title, "match": None, "note": note})
+            continue
+        full = (m.candidate.title + " " + m.candidate.subtitle).strip()
+        ok = fuzz.token_set_ratio(norm(full), norm(it["gt_title"])) >= TITLE_OK or \
+            fuzz.partial_ratio(norm(m.candidate.title), norm(it["gt_title"])) >= 90
+        stats["identified_correct" if ok else "identified_wrong"] += 1
+        rows.append({"id": it["id"], "gt": it["gt_title"], "read": r.title, "match": full,
+                     "source": m.candidate.source, "ok": ok})
+    n = max(1, stats["n"] - stats["errors"])
+    report = {**stats, "correct_rate": round(stats["identified_correct"] / n, 3),
+              "wrong_rate": round(stats["identified_wrong"] / n, 3),
+              "unidentified_rate": round(stats["unidentified"] / n, 3),
+              "cost": summarize(run), "wrong": [x for x in rows if x.get("ok") is False],
+              "unidentified_examples": [x for x in rows if x["match"] is None][:20]}
+    (BENCH / "report_identify.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    return report
+
+
 def run_counting(limit: int, tile_w: int | None = None, min_w: int | None = None, tag: str = "") -> dict:
     items = json.loads((BENCH / "counting.json").read_text())[:limit]
     run = _bench_run()
@@ -230,13 +278,16 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build"); b.add_argument("--count-images", type=int, default=10)
-    r = sub.add_parser("run"); r.add_argument("part", choices=["reading", "counting"])
+    r = sub.add_parser("run"); r.add_argument("part", choices=["reading", "counting", "identify"])
     r.add_argument("--limit", type=int, default=100); r.add_argument("--model", default="claude-sonnet-5-5")
     r.add_argument("--tile-w", type=int); r.add_argument("--min-w", type=int); r.add_argument("--tag", default="")
     a = ap.parse_args()
     if a.cmd == "build":
         print("reading items:", build_reading())
         print("counting items:", build_counting(a.count_images))
+    elif a.part == "identify":
+        rep = run_identify(a.limit)
+        print(json.dumps({k: v for k, v in rep.items() if k not in ("unidentified_examples",)}, indent=1, ensure_ascii=False))
     elif a.part == "reading":
         rep = run_reading(a.limit, a.model)
         print(json.dumps({k: v for k, v in rep.items() if k not in ("wrong_examples", "unreadable_but_titled")}, indent=1))

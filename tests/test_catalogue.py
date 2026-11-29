@@ -70,3 +70,14 @@ def test_truncated_reading_is_not_a_conflict():
     assert not readings_conflict("MÉXICO", "EL DESPERTAR DE MÉXICO", S)
     assert readings_conflict("Amores perros", "Amarres perros", S)
     assert not readings_conflict("", "Tombuctú", S)
+
+
+def test_abbreviation_is_not_a_subtitle_and_exact_beats_prefix():
+    from claimagent.catalogue import Candidate, _main, best_match
+    from claimagent.config import get_settings
+    assert _main("How the U.S. Government Works") == "how the u s government works"
+    assert _main("Ensayos. Tomo II") == "ensayos"
+    wrong = Candidate("googlebooks", "a", "", "How The U-boats Were Defeated", "The Epic Struggle")
+    right = Candidate("googlebooks", "b", "", "How the U.S. Government Works", authors=["Syl Sobel"])
+    m, _ = best_match("How the U.S. Government Works", "", "", [wrong, right], get_settings())
+    assert m.candidate.ref == "b"
