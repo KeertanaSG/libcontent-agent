@@ -31,9 +31,12 @@ CALL_WIDTH = 1280  # frames are downscaled for the multi-image call; boxes are s
 
 
 def choose_frames(run: Run, n: int) -> list[str]:
-    if run.has_stage("keyframes") and run.read_stage("keyframes").get("room_frames"):
-        return run.read_stage("keyframes")["room_frames"][:n]
+    """n frames spread over the whole sweep (sharpest in each time bucket). Room frames from keyframes are preferred.
+    Bug fixed 2026-11-29: room frames used to be cut to the FIRST n, so items late in the sweep were never seen."""
     frames = run.read_jsonl("frames/index.jsonl")
+    if run.has_stage("keyframes") and run.read_stage("keyframes").get("room_frames"):
+        by_path = {f["path"]: f for f in frames}
+        frames = [by_path.get(p, {"path": p}) for p in run.read_stage("keyframes")["room_frames"]]
     if len(frames) <= n:
         return [f["path"] for f in frames]
     size = len(frames) / n

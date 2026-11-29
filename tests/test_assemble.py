@@ -81,3 +81,17 @@ def test_review_queue_reasons(run):
     assert "Needs human appraisal" in q["I2"]
     assert "Room not measured" in q["room"]
     assert p["sweep"]["currency"] == "INR"
+
+
+def test_item_frames_spread_over_whole_sweep(tmp_path):
+    from claimagent.runs import Run
+    from claimagent.stages.items import choose_frames
+    (tmp_path / "frames").mkdir()
+    (tmp_path / "stages").mkdir()
+    run = Run(tmp_path)
+    paths = [f"frames/f_{i:03d}.jpg" for i in range(24)]
+    for i, pth in enumerate(paths):
+        run.append_jsonl("frames/index.jsonl", {"ms": i * 1000, "path": pth, "blur_var": 100})
+    run.write_stage("keyframes", {"room_frames": paths})
+    got = choose_frames(run, 10)
+    assert len(got) == 10 and got[0] == paths[0] and got[-1] in paths[-3:]   # whole sweep, not the first 10
