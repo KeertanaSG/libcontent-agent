@@ -246,8 +246,26 @@ def run(run: Run, settings: Settings) -> dict:
     else:
         rotation_source = "image feature homographies"
         chain_idx, chain_R = _longest_rotation_chain([cv2.imread(str(run.root / p)) for p in all_paths], K)
-    # depth on at most MAX_PAN_FRAMES frames spread along the chain
+    # depth on at most MAX_PAN_FRAMES frames. With the sensor: one frame per 360/MAX_PAN_FRAMES-degree slice of
+    # heading (the sharpest within the slice's middle half), because people pause, turn back or loop, so frames evenly
+    # spaced in time can bunch on one side (held-out ARKitScenes v1: 142-214 degrees covered from 300+ degree turns).
+    # Without it: evenly along the chain.
     pick = sorted({int(round(v)) for v in np.linspace(0, len(chain_idx) - 1, min(MAX_PAN_FRAMES, len(chain_idx)))})
+    if sensor is not None:
+        yaw = np.array([np.degrees(np.arctan2(*(np.asarray(entries[chain_idx[j]]["R_wc"]) @ [0, 0, 1.0])[[1, 0]]))
+                        for j in range(len(chain_idx))]) % 360
+        sharp = np.array([entries[chain_idx[j]].get("blur_var", 0) or 0 for j in range(len(chain_idx))], float)
+        width = 360 / MAX_PAN_FRAMES
+        by_slice = []
+        for k in range(MAX_PAN_FRAMES):
+            d = np.abs((yaw - (k + 0.5) * width + 180) % 360 - 180)
+            inside = np.where(d <= width / 4)[0]
+            if len(inside):
+                by_slice.append(int(inside[np.argmax(sharp[inside])]))
+            elif d.min() <= width / 2:
+                by_slice.append(int(np.argmin(d)))
+        if len(by_slice) >= 4:
+            pick = sorted(set(by_slice))
     paths = [all_paths[chain_idx[j]] for j in pick]
     Rs = [chain_R[j] for j in pick]
     idx = list(range(len(paths)))
@@ -296,7 +314,16 @@ def run(run: Run, settings: Settings) -> dict:
         P, heights, right, fwd, fp = geo["P"], geo["heights"], geo["right"], geo["fwd"], geo["fp"]
         wall, ceiling, s, scale_method, review = geo["wall"], geo["ceiling"], 1.0, geo["scale_method"], geo["review"]
         d = geo["camera_height"]
-        coverage = _coverage_deg(Rs, np.asarray(entries[0]["R_wc"], float).T @ np.array([0, 0, 1.0]), hfov)
+        # headings straight from the sensor's world frame (measuring them in a tilted first camera's axes
+        # under-counted: 169 degrees for 12 frames spaced every 30 degrees)
+        seen = np.zeros(360, bool)
+        for pth in paths:
+            e = next(x for x in entries if x["path"] == pth)
+            fw = np.asarray(e["R_wc"], float) @ np.array([0, 0, 1.0])
+            yaw_d = np.degrees(np.arctan2(fw[1], fw[0]))
+            for a_ in np.arange(yaw_d - hfov / 2, yaw_d + hfov / 2):
+                seen[int(round(a_)) % 360] = True
+        coverage = float(seen.sum())
     else:
         world, low = [], []
         for i, R in zip(idx, Rs):

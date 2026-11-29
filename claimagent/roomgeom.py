@@ -263,7 +263,7 @@ def manhattan_room(P: np.ndarray, N: np.ndarray, rel: float | None = None) -> di
     densities are weighted by the area each point stands for (range^2). None when the floor or a wall is missing.
     ROOM_WALL_REL / ROOM_WALL_WEIGHT (area|none) exist for the benchmark's parameter study."""
     import os
-    rel = float(os.getenv("ROOM_WALL_REL", "0.3")) if rel is None else rel
+    rel = float(os.getenv("ROOM_WALL_REL", "0.5")) if rel is None else rel
     w = np.sum(P * P, axis=1) if os.getenv("ROOM_WALL_WEIGHT", "area") == "area" else np.ones(len(P))
     fsel = (N[:, 2] > 0.9) & (P[:, 2] < -0.3)
     floor_z, fcount = _peak(P[fsel][:, 2], -4, 0, w=w[fsel])

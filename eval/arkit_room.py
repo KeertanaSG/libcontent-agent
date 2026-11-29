@@ -308,10 +308,21 @@ def main() -> None:
     ap.add_argument("scenes", nargs="+")
     ap.add_argument("--skip-items", action="store_true")
     ap.add_argument("--mode", choices=["images", "sensor", "both"], default="both")
+    ap.add_argument("--items-only", action="store_true", help="only the items stage (no room), scored vs labels")
     a = ap.parse_args()
     from claimagent.cli import run_stage
     settings = get_settings()
     out = []
+    if a.items_only:
+        for sc in a.scenes:
+            run = build_run(sc, turn_window(sc)[:2], sensor=False, tag="_items")
+            run_stage("items", run, settings)
+            res = {"scene": sc, **score_items(run.read_stage("items")["items"], item_truth(sc)),
+                   "cost": summarize(run)["cost_usd"]}
+            out.append(res)
+            print(json.dumps(res, ensure_ascii=False), flush=True)
+        (REPO_ROOT / "datasets" / "bench" / "report_arkit_items.json").write_text(json.dumps(out, indent=1))
+        return
     for sc in a.scenes:
         gt = mesh_truth(sc)
         win = turn_window(sc)
@@ -325,7 +336,7 @@ def main() -> None:
             room = run.read_stage("room")
             r, diag = room["room"], room.get("diagnostics", {})
             part = diag.get("partial_view_not_reported") or {}
-            res = {"scene": sc, "mode": mode, "truth": gt, "wall_rel": os.getenv("ROOM_WALL_REL", "0.3"),
+            res = {"scene": sc, "mode": mode, "truth": gt, "wall_rel": os.getenv("ROOM_WALL_REL", "0.5"),
                    "wall_weight": os.getenv("ROOM_WALL_WEIGHT", "area"),
                    "frame_scale": os.getenv("ROOM_FRAME_SCALE", "floor"), "depth_model": os.getenv("DEPTH_MODEL", "default"),
                    "turn_window_s": [round(win[0], 1), round(win[1], 1)], "track_turn_deg": round(win[2]),

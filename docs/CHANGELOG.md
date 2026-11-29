@@ -116,3 +116,61 @@ described in [BENCHMARK.md](BENCHMARK.md).
   - prop the marker facing the middle of the room at chest height;
   - turn on one spot with a little floor in view.
 - **Why:** these are the conditions the room measurement depends on. The marker is the main source of scale.
+
+### Room: settings chosen on development rooms, then checked on held-out rooms (ARKitScenes)
+- **Benchmark bug fixed first.** Repeat runs reused run folders, and `frames/index.jsonl` appends, so every repeat
+  saw a growing, duplicated frame list. After the fix, repeat runs match to the decimal.
+- **Wall-setting study on the 3 development rooms.** All runs use a perfect scale reference (the depth model's error
+  measured against the laser mesh). "Mean area error" averages the floor and wall area errors.
+
+  | Weighting | Strength needed vs strongest wall | Mean area error |
+  |---|---|---|
+  | none | 0.3 | 23.7% |
+  | none | 0.5 | 22.4% |
+  | area | 0.15 | 28.4% |
+  | area | 0.3 | 21.6% |
+  | **area** | **0.5** | **5.2%** (floor −0.2% / +2.1%, walls −4.3% / −14.3%) |
+
+  **Chosen:** area weighting with 0.5 strength (`ROOM_WALL_REL` default 0.5).
+- **Held-out test v1** (5 fresh rooms, chosen only by how much the camera turned in place):
+  - **Result:** all 5 withheld, because coverage came out at 142–214°.
+  - **Two bugs found:**
+    1. Depth frames were spaced evenly in time. They are now picked one per 30° of heading.
+    2. Coverage was measured in the first camera's tilted axes. It is now measured in the sensor's world frame.
+  - The held-out rooms had been seen once, so the runs below are *informed by* the held-out set, not blind.
+- **Held-out v3, after both fixes.** These are raw results, scaled by the depth model's metres only.
+
+  | Room | Floor area | Wall area | Height | Notes |
+  |---|---|---|---|---|
+  | 42446137 | +15.4% | +1.4% | −0.4% | |
+  | 48458735 | +14.5% | +3.8% | +2.8% | |
+  | 42898849 | +60.2% | +3.2% | +0.7% | Open plan, flagged as possibly not rectangular |
+  | 47333934 | −33.7% | −33.5% | +2.7% | Far wall of an 8.8 m room missed |
+  | 47430490 | — | — | — | Floor or walls not found; nothing reported |
+
+  - **Height:** 4 of 4 within 3%.
+  - **Wall area:** 3 of 4 within 15%.
+  - **Floor area:** 0 of 4 within the 10% bar.
+  - **Note on the truth:** the scan-derived floor of the clean rooms fills only about 81% of their bounding
+    rectangle, which accounts for part of the +15%.
+
+### Identification: abbreviations no longer split titles (bench: identify)
+- **New benchmark:** `eval/bench.py run identify`. It runs each spine through reading and then the catalogue match,
+  and scores the result against the labelled title.
+- **Result on 150 labelled spines:** 67.3% correct, 2.0% wrong, 30.7% left unidentified (logged with dimensions).
+- **Real bug found:** "How the U.S. Government Works" was matched to "How The U-boats Were Defeated". The period in
+  "U.S." was treated as the start of a subtitle, so the title was cut to "How the U", which is a prefix of the wrong
+  book.
+- **Fix:**
+  - A period starts a subtitle only after a real word followed by a space.
+  - At equal scores, an exact full-title match beats a prefix match.
+- **Test:** a regression test was added. Of the other 2 "wrong" cases, 1 is a label error (the spine reads "German
+  Foreign Policy") and 1 has an author name in the label's title field.
+
+### Items: recall after the frame-spread fix (ARKitScenes, 3 homes, 17 labelled classes)
+- **Result:** 25 of 31 labelled movable items found with the right category, **81%** (by home: 100%, 67%, 80%).
+  Before the fix it was 56–67%.
+- **Misses:**
+  - a daybed called "furniture" where the labels say "sofa";
+  - two stools;
+  - two tables.
