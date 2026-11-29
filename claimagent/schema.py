@@ -54,6 +54,9 @@ class BookPrice(BaseModel):
 
 class UsedPrice(BookPrice):
     condition_assumed: str = ""
+    # (added) used listings were above the new price, so the used value is capped at the replacement cost
+    capped_at_replacement: bool = False
+    note: str = ""
 
 
 BookStatus = Literal["identified", "unidentified", "needs_appraisal"]

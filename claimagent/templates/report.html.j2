@@ -59,7 +59,7 @@
     <td class="n">{% if b.replacement_cost.amount is not none %}<a href="{{ b.replacement_cost.url }}">{{ b.replacement_cost.amount|money }}</a>
         <br><span class="muted">{{ b.replacement_cost.source }}{% if b.replacement_cost.converted %} (converted){% endif %} · {{ b.replacement_cost.retrieved_at[:10] }}</span>{% else %}—{% endif %}</td>
     <td class="n">{% if b.used_value.amount is not none %}<a href="{{ b.used_value.url }}">{{ b.used_value.amount|money }}</a>
-        <br><span class="muted">{{ b.used_value.source }}{% if b.used_value.converted %} (converted){% endif %} · {{ b.used_value.condition_assumed }}</span>{% else %}—{% endif %}</td>
+        <br><span class="muted">{{ b.used_value.source }}{% if b.used_value.converted %} (converted){% endif %} · {{ b.used_value.condition_assumed }}{% if b.used_value.capped_at_replacement %}<br>capped at replacement cost: {{ b.used_value.note }}{% endif %}</span>{% else %}—{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
