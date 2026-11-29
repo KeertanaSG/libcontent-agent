@@ -4,17 +4,21 @@ This is **not** the submission ground truth; that has to come from a real room. 
 reading and counting work on shelves the system was never tuned on. To reproduce: `eval/bench.py` (datasets are
 downloaded into `datasets/`, which git ignores).
 
-## Reading: one spine crop → title (quist99/book-spine-ocr, test split, first 100 crops; reader: Opus re-read)
+## Reading: one spine crop → title (quist99/book-spine-ocr, test split, all 273 crops; Sonnet 5.5)
 
-| | correct | wrong title | abstained |
-|---|---|---|---|
-| automatic score (87 spines with a label) | 87.4% | 2.3% | 10.3% |
-| after manual review of the disagreements | 89.7% | **0%** | 10.3% |
+| | correct | confidently wrong | abstained | brief's bar |
+|---|---|---|---|---|
+| automatic score (246 labelled spines) | 89.0% | 2.0% | 8.9% | ≥ 70% correct, ≤ 3% wrong |
+| after reviewing every disagreement | **90.2%** | **0.8%** | 8.9% | |
 
-Of the 4 disagreements, 3 were wrong labels in the dataset itself; the 4th crop held two spines and the system read
-the legible one. These are recorded in `eval/bench_adjudication.json`; the review was done by Claude Code, not a human
-annotator. The system never put a title on a spine the dataset marked unreadable, except where the dataset's label was
-itself wrong.
+- **Disagreements reviewed:** all 11.
+  - 3 "wrong" titles are wrong labels: the author's name sits in the title field, or the label misreads the spine.
+  - 5 of the 6 titles given on "unreadable" spines are legible in the image, so those labels are wrong too. The 6th crop
+    shows two spines.
+  - The 2 remaining errors are partial series titles ("Bulletin 111" instead of "California Department of Water
+    Resources Bulletin 111"). Nothing was invented, but they are still counted as wrong.
+- **Record:** `eval/bench_adjudication.json`. The review was done by Claude Code, not a human annotator.
+- **Cost:** $0.61 for 273 spines.
 
 ## Counting: shelf photo → number of books (Open Shelves test split, CC BY-NC 4.0)
 
@@ -53,5 +57,14 @@ Cost: $2.08 before, $3.69 after (two tiles per image instead of one). There were
 **Still outside the brief's 5% bar:**
 - **Motion blur** is the clearest remaining weakness: −9%, with books still lost when the camera pans quickly. The live
   app warns about motion and asks for a re-capture, which is the practical fix.
-- **Run-to-run variation is about ±3 points on the same images**, so differences smaller than that are noise.
+- **Run-to-run variation is about ±1 point.** Four repeat runs of the 14 original photos gave mean errors of 6.7%,
+  7.2%, 6.9% and 8.1%, so differences smaller than about 1.5 points are noise. One photo overcounts consistently (true
+  count 25, read as 32–33).
 - **The labels are noisy:** some photos have duplicate outlines, and annotators sometimes left out partly visible rows.
+
+## End to end: upload → claim packet (2 hand-counted shelves, counts confirmed by the user)
+
+Upload mode, through the HTTP endpoint the browser uses:
+- **Count:** 16/16 and 20/20, exactly right after the upscaling change.
+- **Identified:** 25 of 36 books matched a catalogue record. The rest are logged as unidentified.
+- **Time to packet:** 15 s after upload, with the catalogue cache warm. The bar is under 5 minutes.

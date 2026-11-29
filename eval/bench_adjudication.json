@@ -1,16 +1,19 @@
 {
-  "_note": "Manual adjudication of reading-benchmark disagreements (quist99/book-spine-ocr test split, first 100 items, claude-sonnet-5-5, 2026-11-29). Done by Claude Code by viewing each crop; not a human annotator. Raw automatic scores are reported alongside the adjusted ones.",
+  "_note": "Manual adjudication of reading-benchmark disagreements (quist99/book-spine-ocr test split, all 273 crops, claude-sonnet-5-5, 2026-11-29). Done by Claude Code by viewing each crop; not a human annotator. Raw automatic scores are reported alongside the adjusted ones.",
   "cases": [
-    {"id": "test_000008", "label": "AZIZ AL-AZME~~~ (in title field)", "system": "Ibn Khaldūn",
-     "spine_shows": "Ibn Khaldūn … Aziz Al-Azme", "verdict": "label error (author placed in title field); system correct"},
-    {"id": "test_000067", "label": "Documents of General American Policy 1918-1945", "system": "Documents on German Foreign Policy 1918-1945",
-     "spine_shows": "faded 'DOCUMENTS ON GERMAN FOREIGN POLICY 1918-1945'", "verdict": "label error; system correct"},
-    {"id": "test_000029", "label": "null (unreadable)", "system": "Focus in High School Mathematics: Fostering Reasoning and Sense Making for All Students",
-     "spine_shows": "two spines in one crop; the top one is fully legible", "verdict": "ambiguous crop; reading is of a real, legible spine, not a guess"},
-    {"id": "test_000043", "label": "null (unreadable)", "system": "IGNACIO DE LOYOLA",
-     "spine_shows": "'IGNACIO DE LOYOLA' upside down, legible", "verdict": "label error; system correct"}
+    {"id": "test_000008", "label": "AZIZ AL-AZME~~~ (in title field)", "system": "Ibn Khaldūn", "verdict": "label error (author in title field); system correct"},
+    {"id": "test_000067", "label": "Documents of General American Policy 1918-1945", "system": "Documents on German Foreign Policy 1918-1945", "verdict": "label error (spine reads GERMAN FOREIGN); system correct"},
+    {"id": "test_000173", "label": "Joshua Rubens~ (in title field)", "system": "Leon Trotsky", "verdict": "label error (author in title field); system correct"},
+    {"id": "test_000004", "label": "CALIFORNIA DEPARTMENT OF WATER RESOURCES BULLETIN", "system": "Bulletin 116-3-116-4", "verdict": "partial: agency name dropped from the series title; not invented, but counted WRONG (strict)"},
+    {"id": "test_000264", "label": "CALIFORNIA DEPARTMENT OF WATER RESOURCES BULLETIN", "system": "Bulletin 111", "verdict": "partial, as test_000004; counted WRONG (strict)"},
+    {"id": "test_000029", "label": "null (unreadable)", "system": "Focus in High School Mathematics: ...", "verdict": "two spines in one crop; the top one is fully legible; ambiguous crop, not a guess"},
+    {"id": "test_000043", "label": "null (unreadable)", "system": "IGNACIO DE LOYOLA", "verdict": "label error: upside down but legible"},
+    {"id": "test_000132", "label": "null (unreadable)", "system": "П.Н. ТКАЧЕВ", "verdict": "label error: 'КОЗЬМИН. – П.Н. ТКАЧЕВ' legible"},
+    {"id": "test_000164", "label": "null (unreadable)", "system": "THE LIFE OF JÓN OLAFSSON", "verdict": "label error: legible"},
+    {"id": "test_000216", "label": "null (unreadable)", "system": "Behind the Bolshoi Curtain", "verdict": "label error: legible script lettering"},
+    {"id": "test_000224", "label": "null (unreadable)", "system": "THE BOOK OF DUARTE BAR-BOSA", "verdict": "label error: legible"}
   ],
-  "raw": {"labelled": 87, "correct": 76, "wrong": 2, "abstained": 9, "accuracy": 0.874, "wrong_rate": 0.023},
-  "adjusted": {"labelled": 87, "correct": 78, "wrong": 0, "abstained": 9, "accuracy": 0.897, "wrong_rate": 0.0,
+  "raw": {"labelled": 246, "correct": 219, "wrong": 5, "abstained": 22, "accuracy": 0.89, "wrong_rate": 0.02, "titles_on_unlabelled": 6},
+  "adjusted": {"labelled": 246, "correct": 222, "wrong": 2, "abstained": 22, "accuracy": 0.902, "wrong_rate": 0.008,
                "titles_on_truly_unreadable": 0}
 }
