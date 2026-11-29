@@ -154,6 +154,21 @@ def merge_pieces(books: list[dict]) -> list[dict]:
     return kept
 
 
+def drop_edge_slivers(books: list[dict], h: int, frac: float = 0.55) -> list[dict]:
+    """Remove upright spines cut off by the top/bottom image edge that are much shorter than the shelf's typical spine.
+    Those are the neighbouring shelf leaking into the frame; that shelf is counted from its own images.
+    Benchmark: without this, a 26-book shelf was counted as 43 (open shelves, bottom row of book tops)."""
+    edge = 0.02 * h
+    def at_edge(b):
+        return b["bbox_px"][1] <= edge or b["bbox_px"][3] >= h - edge
+    inner = [b["bbox_px"][3] - b["bbox_px"][1] for b in books if b["orientation"] == "upright" and not at_edge(b)]
+    if len(inner) < 3:
+        return books
+    ref = float(np.median(inner))
+    return [b for b in books if not (b["orientation"] == "upright" and at_edge(b)
+                                     and b["bbox_px"][3] - b["bbox_px"][1] < frac * ref)]
+
+
 def reading_order(books: list[dict]) -> list[dict]:
     """Sort into rows (by vertical centre, new row when the gap exceeds half a typical spine height), then left to right."""
     if not books:
@@ -183,6 +198,11 @@ class ClaudeSpineReader:
         self.run = run
 
     def read_shelf(self, img: np.ndarray, stage: str = "spines") -> list[dict]:
+        h0, w0 = img.shape[:2]
+        up = 1.0
+        if self.settings.spine_min_w and w0 < self.settings.spine_min_w:
+            up = min(4.0, self.settings.spine_min_w / w0)
+            img = cv2.resize(img, (int(w0 * up), int(h0 * up)), interpolation=cv2.INTER_CUBIC)
         h, w = img.shape[:2]
         boxes = vertical_tiles(w, h, self.settings.spine_tile_max_w)
 
@@ -206,7 +226,10 @@ class ClaudeSpineReader:
         with ThreadPoolExecutor(max_workers=8) as pool:
             pieces = [b for tile in pool.map(one, boxes) for b in tile]
         books = merge_pieces(pieces) if len(boxes) > 1 else pieces
-        return reading_order(books)
+        if up != 1.0:  # report boxes in the caller's pixel coordinates
+            for b in books:
+                b["bbox_px"] = [round(v / up, 1) for v in b["bbox_px"]]
+        return reading_order(drop_edge_slivers(books, h0))
 
     def reread_spine(self, crop: np.ndarray) -> SingleRead:
         h, w = crop.shape[:2]
