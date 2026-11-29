@@ -116,10 +116,13 @@ def run(run: Run, settings: Settings) -> dict:
                                  for k, p in (("new_local", new_local), ("new_fallback", new_remote),
                                               ("used_local", used_local), ("used_fallback", used_remote))}
 
+        # Appraisal is triggered by the replacement (new) price only. A pricey used listing on its own is usually a
+        # collectible or imported copy of a common book (price check: "The God of Small Things" and "The Alchemist"
+        # were sent to appraisal by one rare-book listing while new paperbacks cost a few hundred rupees).
         medians_local = [p.median * (rate_fb if p.listing.currency != locale.currency else 1)
-                         for p in (new_local, new_remote, used_local, used_remote) if p]
+                         for p in (new_local, new_remote) if p]
         if medians_local and max(medians_local) > threshold_local:
-            n_listings = sum(p.n for p in (new_local, new_remote, used_local, used_remote) if p)
+            n_listings = sum(p.n for p in (new_local, new_remote) if p)
             out.update(status="needs_appraisal", appraisal_reason=(
                 f"listing median {max(medians_local):,.0f} {locale.currency} above appraisal threshold "
                 f"{threshold_local:,.0f} {locale.currency} (US${settings.appraisal_threshold_usd:.0f}); "
@@ -139,10 +142,17 @@ def run(run: Run, settings: Settings) -> dict:
         if out["used_value"]:
             review.append({"ref_id": b["id"], "reason": "Used condition inferred from seller type, not stated on listing"})
         r, u = out["replacement_cost"].get("amount"), out["used_value"].get("amount")
-        if r and u and r < 0.5 * u:
-            review.append({"ref_id": b["id"], "reason": (
-                f"New price {r:,.0f} is under half the used price {u:,.0f}: the new listing may be an ebook, remainder "
-                "or different format; check before paying")})
+        if r and u and u > r:
+            # A used copy is not worth more than a new one bought today. Used listings above the new price are
+            # collectible or imported copies (India: Biblio / AbeBooks UK listed in INR at 2-10x local new prices).
+            capped = dict(out["replacement_cost"])
+            capped.update(condition_assumed=out["used_value"].get("condition_assumed", ""),
+                          capped_at_replacement=True,
+                          note=f"used listings found ({u:,.0f}, {out['used_value'].get('source', '')}) were above the "
+                               f"new price; used value capped at the replacement cost")
+            out["used_value"] = capped
+            review.append({"ref_id": b["id"], "reason": f"Used listings ({u:,.0f}) above new price ({r:,.0f}): used "
+                                                        "value capped at replacement cost; check edition"})
         for label, p in (("replacement", new_local or new_remote), ("used", used_local or used_remote)):
             if p is not None and p.n == 1:
                 review.append({"ref_id": b["id"], "reason": f"{label.capitalize()} price rests on a single listing"})

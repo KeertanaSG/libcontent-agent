@@ -138,10 +138,17 @@ def select(listings: list[Listing], book_title: str, author: str, book_language:
     return out
 
 
+IMPORT_RESELLERS = ("ubuy", "desertcart", "fishpond", "wordery")   # cross-border resellers with import mark-ups
+
+
 def pick(listings: list[Listing]) -> Pick | None:
-    """Rules 5-6: drop outliers, cite the real listing closest to the median."""
+    """Rules 5-6: drop outliers, cite the real listing closest to the median. Import resellers are set aside when at
+    least two other sellers list the book (price check: Sapiens at 3,524 INR from ubuy vs a few hundred locally)."""
     if not listings:
         return None
+    domestic = [li for li in listings if not any(r in li.source.lower() for r in IMPORT_RESELLERS)]
+    if len(domestic) >= 2:
+        listings = domestic
     m = median(li.amount for li in listings)
     kept = [li for li in listings if LOW * m <= li.amount <= HIGH * m]
     m = median(li.amount for li in kept)

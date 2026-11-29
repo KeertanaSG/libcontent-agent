@@ -174,3 +174,30 @@ described in [BENCHMARK.md](BENCHMARK.md).
   - a daybed called "furniture" where the labels say "sofa";
   - two stools;
   - two tables.
+
+### Pricing: appraisal from the new price only, used capped at replacement, import resellers set aside
+- **New check:** `eval/price_check.py`. It runs 30 varied real books (Indian and global titles, textbooks, a Spanish
+  classic, children's and art books) through the real price stage for India and the US.
+- **Problems found in India:**
+  - **Used above new:** the used price was higher than the new price for 18 of 26 priced books. International
+    rare-book sellers list in INR at 2–10× local new prices.
+  - **Wrong appraisals:** 3 common paperbacks went to appraisal because one collectible listing pushed the highest
+    median over the threshold.
+  - **Import resellers:** for example, Sapiens at ₹3,524 from ubuy.
+- **Fixes:**
+  - Only the new (replacement) price triggers appraisal.
+  - Used value is capped at the replacement cost when used listings are above it. The cap is labelled and goes to the
+    review queue.
+  - Import resellers are set aside when at least two other sellers list the book.
+- **Result:**
+
+  | India | Before | After |
+  |---|---|---|
+  | Books priced | 26/30 | 28/30 |
+  | Appraisals | 4 | 2 |
+  | Used above new | 18 | 0 |
+
+  The US is still 25/30 priced. Every price carries a source, URL and date in both countries. The median India ÷ US
+  price (both in USD) is 0.34, which matches the real gap between Indian and US editions.
+- **Remaining outliers:** Malgudi Days at ₹9,671 from an institutional supplier, and The Lean Startup at 4.2× the US
+  price. Both rest on few listings, which the review queue flags.
