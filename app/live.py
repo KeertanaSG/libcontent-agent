@@ -37,8 +37,10 @@ Flow:
    never ask them to pull books out, scan barcodes, type ISBNs or photograph items one by one.
 7. When all shelves are done, call start_room_turn. If its result lists coverage gaps, tell the user and film those
    shelves first; if the user clearly declines (e.g. "no, that's everything, finish"), accept it and move on; the gap stays
-   in the packet's review list. Otherwise say: "Now stand in the middle of the room and turn slowly all
-   the way round, then tilt up to show the ceiling." When they finish, call end_room_turn, then finish_sweep.
+   in the packet's review list. Otherwise say: "Now move the square marker so it faces the middle of the room, about
+   chest height, then stand in the middle and turn slowly all the way round on one spot, phone at chest height with a
+   little floor in view, then tilt up to show the ceiling." (The marker sets the room's scale; staying on one spot and
+   seeing some floor is what the room measurement needs.) When they finish, call end_room_turn, then finish_sweep.
 8. After finish_sweep, say the packet is being prepared and you will read the summary shortly. When you receive a
    [SUMMARY] message, read it out naturally without changing any number.
 
