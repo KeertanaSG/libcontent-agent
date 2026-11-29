@@ -60,3 +60,56 @@ def test_plane_fit_recovers_floor():
     clutter = rng.uniform([-2, -1, 1], [2, 1.4, 6], (200, 3))
     n, d, inl = fit_plane_ransac(np.vstack([floor, clutter]))
     assert abs(abs(n[1]) - 1) < 0.01 and abs(abs(d) - 1.5) < 0.02 and inl[:500].mean() > 0.95
+
+
+def test_device_orientation_portrait_facing_north():
+    from claimagent.roomgeom import camera_to_world_from_device
+    R = camera_to_world_from_device(0, 90, 0, 0)            # phone upright, screen towards the user
+    assert np.allclose(R @ [0, 0, 1], [0, 1, 0], atol=1e-6)   # back camera looks north (world +y)
+    assert np.allclose(R @ [0, 1, 0], [0, 0, -1], atol=1e-6)  # image down = world down
+
+
+def test_device_orientation_turn_and_landscape():
+    from claimagent.roomgeom import camera_to_world_from_device
+    R = camera_to_world_from_device(90, 90, 0, 0)           # turned 90 deg anticlockwise (seen from above)
+    assert np.allclose(R @ [0, 0, 1], [-1, 0, 0], atol=1e-6)
+    # landscape (screen angle 90): image down must still be world down when the phone is held sideways upright
+    R = camera_to_world_from_device(0, 0, -90, 90)
+    assert np.allclose(R @ [0, 1, 0], [0, 0, -1], atol=1e-6)
+    assert abs((R @ [0, 0, 1])[2]) < 1e-6                     # camera level
+
+
+def _synthetic_room(L=5.0, W=3.5, H=2.5, cam=(0.6, -0.4), cam_h=1.4, rot_deg=20, seed=0):
+    """Points + camera-facing normals of a box room (camera at the origin, z up), a cabinet front 0.9 m inside the
+    +x wall, and a scrap of hallway wall seen through a door beyond the -y wall."""
+    rng = np.random.default_rng(seed)
+    pts, nrm = [], []
+
+    def add(p, n):
+        pts.append(p); nrm.append(np.repeat([n], len(p), 0))
+    x0, x1 = -L / 2 - cam[0], L / 2 - cam[0]
+    y0, y1 = -W / 2 - cam[1], W / 2 - cam[1]
+    zf, zc = -cam_h, H - cam_h
+    n = 4000
+    add(np.c_[np.full(n, x1), rng.uniform(y0, y1, n), rng.uniform(zf, zc, n)], [-1, 0, 0])
+    add(np.c_[np.full(n, x0), rng.uniform(y0, y1, n), rng.uniform(zf, zc, n)], [1, 0, 0])
+    add(np.c_[rng.uniform(x0, x1, n), np.full(n, y1), rng.uniform(zf, zc, n)], [0, -1, 0])
+    add(np.c_[rng.uniform(x0, x1, n), np.full(n, y0), rng.uniform(zf, zc, n)], [0, 1, 0])
+    add(np.c_[rng.uniform(x0, x1, n), rng.uniform(y0, y1, n), np.full(n, zf)], [0, 0, 1])
+    add(np.c_[rng.uniform(x0, x1, n), rng.uniform(y0, y1, n), np.full(n, zc)], [0, 0, -1])
+    add(np.c_[np.full(n // 2, x1 - 0.9), rng.uniform(y0, y0 + 1.2, n // 2), rng.uniform(zf, zf + 1.8, n // 2)], [-1, 0, 0])
+    add(np.c_[rng.uniform(0, 0.8, 200), np.full(200, y0 - 2.0), rng.uniform(zf, zf + 2, 200)], [0, 1, 0])
+    P, N = np.vstack(pts), np.vstack(nrm)
+    P += rng.normal(0, 0.02, P.shape)
+    a = np.radians(rot_deg)
+    R = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    return P @ R.T, N @ R.T
+
+
+def test_manhattan_room_recovers_box_despite_clutter():
+    from claimagent.roomgeom import manhattan_room
+    P, N = _synthetic_room()
+    box = manhattan_room(P, N, rel=0.3)
+    assert box is not None
+    assert abs(box["length_m"] - 5.0) < 0.1 and abs(box["width_m"] - 3.5) < 0.1
+    assert abs(box["height_m"] - 2.5) < 0.08 and abs(box["area_m2"] - 17.5) < 0.8
