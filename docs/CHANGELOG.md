@@ -201,3 +201,28 @@ described in [BENCHMARK.md](BENCHMARK.md).
   price (both in USD) is 0.34, which matches the real gap between Indian and US editions.
 - **Remaining outliers:** Malgudi Days at ₹9,671 from an institutional supplier, and The Lean Startup at 4.2× the US
   price. Both rest on few listings, which the review queue flags.
+
+### Room: walls chosen where the visible floor and ceiling end; a second, tape-style truth
+- **The truth is part of the problem.** The scan outline (occupancy) truth is blobby: rounded corners, notches where
+  furniture hid the walls, lobes into hallways.
+  - **New truth:** wall-to-wall distances from the laser mesh's own wall planes (`mesh_wall_truth`, normals from mesh
+    faces).
+  - **Checked by eye** against overlays (`truth_walls.png`): good for 137, 735 and 849. Spills into a hallway (441)
+    or open plan (934). L-shaped rooms (485, 490) can't be described by one rectangle.
+  - **Conclusion:** on about half these scans, "floor area" is genuinely ambiguous.
+- **Wall choice.** On each side the system used to take the outermost strong wall plane. It now takes the first strong
+  plane at or beyond where up- and down-facing surfaces (floor, ceiling) stop: furniture can hide the floor's edge,
+  but never push it past the wall.
+- **Floor-area error against the wall-to-wall truth:**
+
+  | Room | Outermost (old) | Nearest the floor edge | First beyond the floor edge (**new**) |
+  |---|---|---|---|
+  | 441 | +8.6% | +0.3% | +0.3% |
+  | 920 | +52.2% | −5.6% | +10.4% |
+  | 137 | +19.6% | −12.1% | −7.5% |
+  | 735 | −13.9% | −19.6% | −2.8% |
+  | 849 | +72.1% | −27.1% | +47.5% |
+  | Within 10% | 1/5 | 2/5 | 3/5 |
+
+- **Caveat:** this choice used rooms from both the development and held-out sets. No blind room is left, so these
+  numbers are optimistic. The real-room tape measure is the honest test.

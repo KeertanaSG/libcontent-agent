@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import os
+
 import cv2
 import numpy as np
 
@@ -232,7 +234,8 @@ def _peak(values: np.ndarray, lo: float, hi: float, bin_m: float = 0.04, w: np.n
 
 
 def _outer_wall(coord: np.ndarray, w: np.ndarray | None = None, bin_m: float = 0.05, rel: float = 0.3,
-                min_count: int = 40, lo: float = 0.3, hi: float = 15.0) -> tuple[float | None, int]:
+                min_count: int = 40, lo: float = 0.3, hi: float = 15.0, near: float | None = None,
+                ) -> tuple[float | None, int]:
     """Position of a wall (or the ceiling) on one side: the farthest density peak with at least `rel` of the strongest
     peak's support. Points are weighted by the surface area they stand for (w ~ range^2), so a far wall is not
     outvoted by a near cabinet front just because it covers fewer pixels. Furniture sits nearer than the wall;
@@ -252,6 +255,16 @@ def _outer_wall(coord: np.ndarray, w: np.ndarray | None = None, bin_m: float = 0
     if not peaks:
         return None, 0
     k = peaks[-1]
+    if near is not None:
+        # Walls stand at or beyond where the visible floor/ceiling stop (furniture can hide the floor's edge, never
+        # push it past the wall): the first strong peak at or beyond that edge, else the outermost.
+        mode = os.getenv("ROOM_WALL_PICK", "extent_out")
+        pos = [(e[j] + e[j + 1]) / 2 for j in peaks]
+        if mode == "extent":
+            k = min(peaks, key=lambda j: abs((e[j] + e[j + 1]) / 2 - near))
+        else:
+            beyond = [j for j, x in zip(peaks, pos) if x >= near - 0.15]
+            k = beyond[0] if beyond else peaks[-1]
     return float((e[k] + e[k + 1]) / 2), int(cnt[k])
 
 
@@ -284,8 +297,18 @@ def manhattan_room(P: np.ndarray, N: np.ndarray, rel: float | None = None) -> di
     x, y, ww = P[wall, 0], P[wall, 1], w[wall]
     u, v = x * c + y * s, -x * s + y * c
     nu, nv = N[wall, 0] * c + N[wall, 1] * s, -N[wall, 0] * s + N[wall, 1] * c
-    sides = {"+u": _outer_wall(u[nu < -0.7], ww[nu < -0.7], rel=rel), "-u": _outer_wall(-u[nu > 0.7], ww[nu > 0.7], rel=rel),
-             "+v": _outer_wall(v[nv < -0.7], ww[nv < -0.7], rel=rel), "-v": _outer_wall(-v[nv > 0.7], ww[nv > 0.7], rel=rel)}
+    near = {"+u": None, "-u": None, "+v": None, "-v": None}
+    if os.getenv("ROOM_WALL_PICK", "extent_out") in ("extent", "extent_out"):
+        # walls stand where the floor and ceiling surfaces stop: robust extent of horizontal surfaces on each side
+        hz = (np.abs(N[:, 2]) > 0.9) & ((h < 0.1) | (h > top - 0.05))
+        hu, hv = P[hz, 0] * c + P[hz, 1] * s, -P[hz, 0] * s + P[hz, 1] * c
+        if hz.sum() > 500:
+            near = {"+u": float(np.percentile(hu, 99)), "-u": float(-np.percentile(hu, 1)),
+                    "+v": float(np.percentile(hv, 99)), "-v": float(-np.percentile(hv, 1))}
+    sides = {"+u": _outer_wall(u[nu < -0.7], ww[nu < -0.7], rel=rel, near=near["+u"]),
+             "-u": _outer_wall(-u[nu > 0.7], ww[nu > 0.7], rel=rel, near=near["-u"]),
+             "+v": _outer_wall(v[nv < -0.7], ww[nv < -0.7], rel=rel, near=near["+v"]),
+             "-v": _outer_wall(-v[nv > 0.7], ww[nv > 0.7], rel=rel, near=near["-v"])}
     if any(p is None for p, _ in sides.values()):
         return None
     u1, u0, v1, v0 = sides["+u"][0], -sides["-u"][0], sides["+v"][0], -sides["-v"][0]

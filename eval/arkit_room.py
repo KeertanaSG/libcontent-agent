@@ -112,6 +112,46 @@ def mesh_truth(scene: str) -> dict:
             "rect_fill": round(area / (L * W), 2), "corners": int(len(poly))}
 
 
+def mesh_wall_truth(scene: str, win) -> dict | None:
+    """Tape-measure-style truth: wall-to-wall distances from the laser mesh's own wall planes. Vertex normals come
+    from the mesh faces and are turned to face the turn centre; the four walls are then found as in
+    roomgeom.manhattan_room (dominant wall angle, outer strong plane per side) on this complete, metric geometry.
+    An overlay (truth_walls.png) is written for visual checking, since this shares the system's wall logic."""
+    from plyfile import PlyData
+    from claimagent.roomgeom import manhattan_room
+    ply = PlyData.read(str(DATA / scene / f"{scene}_3dod_mesh.ply"))
+    v = ply["vertex"]
+    V = np.c_[v["x"], v["y"], v["z"]].astype(np.float64)
+    F = np.vstack(ply["face"]["vertex_indices"]).astype(np.int64)
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    vn = np.zeros_like(V)
+    for k in range(3):
+        np.add.at(vn, F[:, k], fn)
+    vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-12
+    t_abs, T = _track(scene)
+    sel = (T[:, 0] - t_abs[0] >= win[0]) & (T[:, 0] - t_abs[0] <= win[1])
+    C = np.array([-_rotvec_to_R(x[1:4]).T @ x[4:7] for x in T[sel]]).mean(0)
+    P = V - C
+    flip = np.sum(vn * P, axis=1) > 0          # face the turn centre
+    vn[flip] *= -1
+    box = manhattan_room(P, vn, rel=0.5)
+    if box is None:
+        return None
+    # overlay
+    g = 0.05
+    mn = P[:, :2].min(0)
+    ij = np.floor((P[:, :2] - mn) / g).astype(int)
+    img = np.zeros(tuple(ij.max(0) + 1) + (3,), np.uint8)
+    img[ij[:, 0], ij[:, 1]] = (90, 90, 90)
+    cs = np.array(box["corners"])
+    pts = np.int32([[(y - mn[1]) / g, (x - mn[0]) / g] for x, y in cs])
+    cv2.polylines(img, [pts], True, (0, 220, 0), 1)
+    cv2.imwrite(str(DATA / scene / "truth_walls.png"), cv2.resize(img, None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST))
+    return {"length_m": round(box["length_m"], 2), "width_m": round(box["width_m"], 2),
+            "floor_area_m2": round(box["area_m2"], 2), "height_m": round(box["height_m"], 2) if box["height_m"] else None,
+            "wall_area_m2": round(box["perimeter_m"] * box["height_m"], 2) if box["height_m"] else None}
+
+
 def item_truth(scene: str) -> Counter:
     ann = json.loads((DATA.parent / "arkitscenes" / "ann" / f"{scene}.json").read_text()) \
         if (DATA / "ann" / f"{scene}.json").exists() else \
@@ -358,6 +398,11 @@ def main() -> None:
                     key: pct(r[key] * (k * k if key.endswith("area_m2") else k), gt.get(key))
                     for key in ("floor_area_m2", "wall_area_m2", "height_m", "length_m", "width_m")
                     if r.get(key) is not None}}
+            wt = mesh_wall_truth(sc, win)
+            if wt:
+                res["truth_walls"] = wt
+                res["err_pct_vs_walls"] = {k: pct(r.get(k), wt.get(k)) for k in
+                                           ("floor_area_m2", "wall_area_m2", "height_m", "length_m", "width_m")}
             if do_items and run.has_stage("items"):
                 res["items"] = score_items(run.read_stage("items")["items"], item_truth(sc))
             out.append(res)
