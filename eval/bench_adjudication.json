@@ -1,0 +1,16 @@
+{
+  "_note": "Manual adjudication of reading-benchmark disagreements (quist99/book-spine-ocr test split, first 100 items, claude-sonnet-5-5, 2026-11-29). Done by Claude Code by viewing each crop; not a human annotator. Raw automatic scores are reported alongside the adjusted ones.",
+  "cases": [
+    {"id": "test_000008", "label": "AZIZ AL-AZME~~~ (in title field)", "system": "Ibn Khaldūn",
+     "spine_shows": "Ibn Khaldūn … Aziz Al-Azme", "verdict": "label error (author placed in title field); system correct"},
+    {"id": "test_000067", "label": "Documents of General American Policy 1918-1945", "system": "Documents on German Foreign Policy 1918-1945",
+     "spine_shows": "faded 'DOCUMENTS ON GERMAN FOREIGN POLICY 1918-1945'", "verdict": "label error; system correct"},
+    {"id": "test_000029", "label": "null (unreadable)", "system": "Focus in High School Mathematics: Fostering Reasoning and Sense Making for All Students",
+     "spine_shows": "two spines in one crop; the top one is fully legible", "verdict": "ambiguous crop; reading is of a real, legible spine, not a guess"},
+    {"id": "test_000043", "label": "null (unreadable)", "system": "IGNACIO DE LOYOLA",
+     "spine_shows": "'IGNACIO DE LOYOLA' upside down, legible", "verdict": "label error; system correct"}
+  ],
+  "raw": {"labelled": 87, "correct": 76, "wrong": 2, "abstained": 9, "accuracy": 0.874, "wrong_rate": 0.023},
+  "adjusted": {"labelled": 87, "correct": 78, "wrong": 0, "abstained": 9, "accuracy": 0.897, "wrong_rate": 0.0,
+               "titles_on_truly_unreadable": 0}
+}

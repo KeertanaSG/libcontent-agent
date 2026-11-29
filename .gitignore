@@ -11,3 +11,4 @@ runs/*
 .cache/
 spikes/out/
 spikes/easy/*.jpg
+datasets/
