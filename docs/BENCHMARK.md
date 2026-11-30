@@ -1,15 +1,15 @@
 # Development benchmark (public labelled data)
 
-This is **not** the submission ground truth; that has to come from a real room. These results only check that spine
+This is **not** a real-room ground truth; that has to come from a real room. These results only check that spine
 reading and counting work on shelves the system was never tuned on. To reproduce: `eval/bench.py` (datasets are
 downloaded into `datasets/`, which git ignores).
 
-## Summary against the brief's pass bars (development data, not the submission ground truth)
+## Summary against the targets (development data, not a real-room ground truth)
 
-The graded numbers will come from the real room's ground truth. This table shows where each capability stands on the
+Real-room numbers come from a tape-measured ground truth. This table shows where each capability stands on the
 public and synthetic data used tonight.
 
-| # | Capability | Brief's bar | Result on development data | Data |
+| # | Capability | Target | Result on development data | Data |
 |---|---|---|---|---|
 | 1 | Live sweep agent | Live voice, directs capture, packet within 5 min | End-to-end text-driven session: right tools (locale, shelf, owner fact, finish); packet in 74 s; summary read from the packet | `spikes/smoke_live.py` |
 | 2 | Book count | Within 5% | Shelf photos: 6.7–8.1% mean error on originals (4 runs), 8.4% across 126 cases incl. blur, glare, tilt. Hand-counted crops: 16/16, 20/20 | Open Shelves |
@@ -27,7 +27,7 @@ Change history and rejected attempts: [CHANGELOG.md](CHANGELOG.md).
 
 ## Reading: one spine crop → title (quist99/book-spine-ocr, test split, all 273 crops; Sonnet 5.5)
 
-| | correct | confidently wrong | abstained | brief's bar |
+| | correct | confidently wrong | abstained | target |
 |---|---|---|---|---|
 | automatic score (246 labelled spines) | 89.0% | 2.0% | 8.9% | ≥ 70% correct, ≤ 3% wrong |
 | after reviewing every disagreement | **90.2%** | **0.8%** | 8.9% | |
@@ -75,7 +75,7 @@ Cost: $2.08 before, $3.69 after (two tiles per image instead of one). There were
 3. **Rejected: narrower strips.** Upscaling to 1920 px and cutting into 480 px strips overcounted (mean error 28% on
    the originals). The extra seams split spines faster than merging could repair them.
 
-**Still outside the brief's 5% bar:**
+**Still outside the 5% target:**
 - **Motion blur** is the clearest remaining weakness: −9%, with books still lost when the camera pans quickly. The live
   app warns about motion and asks for a re-capture, which is the practical fix.
 - **Run-to-run variation is about ±1 point.** Four repeat runs of the 14 original photos gave mean errors of 6.7%,

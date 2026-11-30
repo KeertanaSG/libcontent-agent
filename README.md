@@ -18,10 +18,10 @@ Design: [PLAN.md](PLAN.md) · Architecture: [docs/ARCHITECTURE.md](docs/ARCHITEC
 
 ## Results so far (public development data)
 
-These come from public labelled datasets. The graded numbers come from a real room with tape-measured ground truth
+These come from public labelled datasets. The real test is a real room with tape-measured ground truth
 (`ground_truth/`).
 
-| Measure | Brief's bar | Development result |
+| Measure | Target | Development result |
 |---|---|---|
 | Book count | within 5% | 6.4% mean error on clear shelf photos, 8.5% including blur and fast panning; hand-counted shelves exact (16/16, 20/20) |
 | Titles | ≥ 70% correct, ≤ 3% wrong | reading 90.2% correct / 0.8% wrong (273 spines); catalogue match 67.3% / 2.0% (150 spines) |
@@ -76,7 +76,7 @@ Without a phone, `uv run python spikes/smoke_live.py` drives the same server by 
 **Upload mode** (testing, or when a live sweep is not possible): on the start screen choose *Upload photos or videos
 instead*. Each file becomes one shelf (U1, U2… in the order chosen; videos are sampled at 3 frames/s), and an optional
 room video is treated as the room turn. The same pipeline builds the packet. There is no voice guidance or capture
-coaching in this mode, so the graded sweep uses the live flow.
+coaching in this mode, so real sweeps use the live flow.
 
 ### Run the offline pipeline on a saved sweep
 
@@ -97,13 +97,13 @@ uv run python eval/eval.py --run test1 --truth ground_truth/my-library.yaml
 app/                    live sweep server (FastAPI) + phone page
 claimagent/
   config.py             settings and locales (country -> currency, shopping and eBay markets)
-  schema.py             claim_packet.json model (brief's contract + additive fields)
+  schema.py             claim_packet.json model (output contract + additive fields)
   runs.py               on-disk layout of one sweep (runs/<id>/)
   instrument.py         latency and cost logging per stage / call
   ingest_video.py       recorded video -> run folder (development aid)
   stages/               keyframes, shelves, spines, identify, measure, price, items, room, assemble, report
   templates/            report.html template
-eval/eval.py            packet vs ground truth -> pass-bar table
+eval/eval.py            packet vs ground truth -> targets table
 eval/bench.py           reading / counting / identification benchmarks (public labelled data)
 eval/arkit_room.py      room + item benchmark on laser-scanned homes (ARKitScenes)
 eval/depth_check.py     depth-model accuracy vs laser depth

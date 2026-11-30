@@ -3,7 +3,7 @@
   uv run python eval/check_packet.py [run_id ...]     (default: every runs/*/claim_packet.json)
 
 Checks
-  contract      validates against claimagent.schema.ClaimPacket and the brief's required keys
+  contract      validates against claimagent.schema.ClaimPacket and the required output keys
   totals        book/item sums, counts and shelf run recomputed from the lines match packet.totals (to 0.01)
   frames        every book / item / room frame_ref exists on disk
   prices        every priced book line has amount + source + url + retrieved date; converted lines carry fx details;

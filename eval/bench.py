@@ -1,6 +1,6 @@
-"""Development benchmark from public, human-labelled data (NOT the submission ground truth).
+"""Development benchmark from public, human-labelled data (not a real-room ground truth).
 
-The brief's ground truth must come from the policyholder's own room. This benchmark only stress-tests the reading
+Real ground truth comes from the policyholder's own room. This benchmark only stress-tests the reading
 and counting code on unseen shelves before that, so the system is not tuned to one room.
 
 Sources (downloaded into datasets/, git-ignored):
@@ -190,7 +190,7 @@ def run_reading(limit: int, model: str) -> dict:
 
 def run_identify(limit: int) -> dict:
     """Spine crop -> reading -> catalogue match, scored against the dataset's title. A match whose title is not the
-    labelled one counts as a confidently wrong identification (the brief penalises those hardest)."""
+    labelled one counts as a confidently wrong identification (worse than a blank for a claim)."""
     from claimagent.catalogue import best_match, lookup
     items = [it for it in json.loads((BENCH / "reading.json").read_text()) if norm(it["gt_title"])][:limit]
     settings = get_settings()

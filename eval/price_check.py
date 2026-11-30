@@ -1,5 +1,5 @@
-"""Pricing check on 30 real, varied books through the real price stage (India + US). Not a ground truth: the brief's
-price bar needs hand-checked prices (ground_truth/), so this checks coverage, traceability and consistency.
+"""Pricing check on 30 real, varied books through the real price stage (India + US). Not a ground truth: the price
+target needs hand-checked prices (ground_truth/), so this checks coverage, traceability and consistency.
 
   uv run python eval/price_check.py
 

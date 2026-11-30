@@ -1,8 +1,8 @@
-"""Compare a claim_packet.json against hand-collected ground truth and print the pass-bar table (Markdown).
+"""Compare a claim_packet.json against hand-collected ground truth and print the targets table (Markdown).
 
   uv run python eval/eval.py --run <sweep_id|path> --truth ground_truth/<space>.yaml [--out results.md]
 
-Matching and scoring choices (stated here and in the README because the brief leaves them open):
+Matching and scoring choices (stated here and in the README because they are judgement calls):
 - Books are matched within the same shelf label by fuzzy title (rapidfuzz token_set_ratio >= 85), one to one.
 - Title accuracy  = matched legible ground-truth books / all legible ground-truth books.
 - Confidently wrong = packet lines with status "identified" whose title matches no ground-truth title on that shelf,
@@ -135,7 +135,7 @@ def evaluate(packet: dict, truth: dict) -> list[dict]:
 
 
 def to_markdown(rows: list[dict]) -> str:
-    out = ["| Measure | Ground truth | System | Result | Pass bar | Pass |", "|---|---|---|---|---|---|"]
+    out = ["| Measure | Ground truth | System | Result | Target | Pass |", "|---|---|---|---|---|---|"]
     for r in rows:
         out.append(f"| {r['measure']} | {r['truth']} | {r['system']} | {r['result']} | {r['bar']} | {'PASS' if r['pass'] else 'FAIL'} |")
     for r in rows:

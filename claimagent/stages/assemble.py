@@ -3,7 +3,7 @@
 Input:  sweep.json, stages/{spines,identify,measure,price,items,room}.json (any missing stage is treated as empty)
 Output: claim_packet.json (also stages/assemble.json with merge diagnostics)
 
-Totals rules (the brief: totals are computed in code from the lines, never by a model):
+Totals rules (totals are computed in code from the lines, never by a model):
   book_count           every detected book line, whatever its status
   books_identified     status == "identified"
   books_unidentified   status == "unidentified"

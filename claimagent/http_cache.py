@@ -2,7 +2,7 @@
 
 Keeps re-runs of a stage cheap and repeatable while developing. Every cached response stores the time it was first
 retrieved, and that time (not the re-run time) is what ends up in `retrieved_at`, so cached prices are never presented
-as fresher than they are. Delete .cache/ to force fresh retrieval (do this before the final submission run).
+as fresher than they are. Delete .cache/ to force fresh retrieval (do this before a sweep whose prices you will use).
 """
 
 from __future__ import annotations

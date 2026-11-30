@@ -10,7 +10,7 @@ Endpoints
 Clock: the server counts ms from sweep creation and sends it on connect; the phone stamps frames in that clock, so
 set_shelf events and frames line up even if the phone's own clock is off.
 Access: a random per-sweep token (not the reference app's localhost-only check), so a phone can connect through an
-HTTPS tunnel. Not production auth (out of scope for the brief).
+HTTPS tunnel. Not production auth (out of scope here).
 """
 
 from __future__ import annotations

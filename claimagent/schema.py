@@ -1,7 +1,7 @@
 """claim_packet.json data model.
 
-Matches the output contract in the brief field for field. Extra fields are additive and marked "(added)".
-Rule from the brief: an empty field is correct when the system does not know. A filled field without evidence is a defect,
+The packet's output contract, field for field. Extra fields are additive and marked "(added)".
+Rule: an empty field is correct when the system does not know. A filled field without evidence is a defect,
 so every optional value defaults to empty / None and is only set by a stage that can point at its evidence.
 """
 
@@ -30,7 +30,7 @@ class Room(BaseModel):
     shelved_wall_area_m2: float | None = None
     scale_method: str = ""
     confidence: float = 0
-    # (added) square-feet versions and shape handling, required by the brief's text
+    # (added) square-feet versions and shape handling, needed for the room summary
     floor_area_ft2: float | None = None
     wall_area_ft2: float | None = None
     shelved_wall_area_ft2: float | None = None
@@ -160,5 +160,5 @@ class ClaimPacket(BaseModel):
     review_queue: list[ReviewEntry] = Field(default_factory=list)
     # (added) per-stage latency and model cost, written by claimagent.instrument
     run_stats: dict = Field(default_factory=dict)
-    # (added) the same books priced for a second country, to show locale is a setting (brief, capability 3)
+    # (added) the same books priced for a second country, to show locale is a setting, not hardcoded
     locale_comparison: dict = Field(default_factory=dict)

@@ -1,7 +1,7 @@
-# Answer key for the Block 2 development crops (Mixkit stock footage, not the submission space).
+# Answer key for the Block 2 development crops (Mixkit stock footage, not a real test room).
 # counts: confirmed by the user by hand on 2026-11-27.
 # titles: transcribed by Claude Code from the images; NOT yet human-verified. Do not quote title accuracy from this file
-#         as ground truth in the deliverables; the submission numbers come from ground_truth/<space>.yaml.
+#         as ground truth; real-room numbers come from ground_truth/<space>.yaml.
 
 easy1_bigtitles.jpg:
   count: 16            # user-confirmed

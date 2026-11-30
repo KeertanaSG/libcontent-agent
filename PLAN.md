@@ -1,6 +1,6 @@
 # Library Contents Claim Agent: build plan
 
-Received the brief: 2026-11-27. Deadline: 48 h after receipt. Budget: about 19 h of work.
+Started 2026-11-27. The design and the order it was built in; measured results are in docs/BENCHMARK.md and docs/CHANGELOG.md.
 
 ## 0. Reference app: what we keep, change and throw away
 
@@ -18,7 +18,7 @@ Reference: `awesome-llm-apps/voice_ai_agents/insurance_claim_live_agent_team`
 | Camera: 640×480 request, 512 px JPEG at **1 fps**, only the latest frame kept in memory | **Change** | Too low-resolution to read spines. Use a two-stream design (below) |
 | `local_host()` / client must be 127.0.0.1 check on the websocket | **Change** | Blocks a phone. Replace with a session token so it works over an HTTPS tunnel |
 | In-memory session, ZIP download | **Change** | Everything goes to disk under `runs/<sweep_id>/` so every frame_ref can be opened |
-| Avatar, incident sketches, policy directory, fraud/coverage rules, FNOL prompt | **Throw away** | Not scored. The brief says not to build policy databases |
+| Avatar, incident sketches, policy directory, fraud/coverage rules, FNOL prompt | **Throw away** | Out of scope: this project inventories and values contents; it does not check policies |
 | Narrative notebook UI | **Throw away** | Replaced by a live inventory table (books / items / room / review) |
 
 ## 1. Architecture
@@ -29,7 +29,7 @@ Reference: `awesome-llm-apps/voice_ai_agents/insurance_claim_live_agent_team`
 - Accurate pass after the sweep: the current Gemini Pro model (check the name in AI Studio). Gemini can also take the whole
   sweep video, which helps with timestamps, duplicates and shelf coverage
 - `vision.SpineReader` is an interface. Block 2 runs Gemini and Claude (optional `ANTHROPIC_API_KEY`) on the
-  same 3 shelves and scores both against the hand-read titles. Keep whichever is more accurate and less often confidently wrong. Record the result in the failure log
+  same 3 shelves and scores both against the hand-read titles. Keep whichever is more accurate and less often confidently wrong. Result recorded in section 1a
 - Boxes used to measure spines in cm: compare model boxes with OpenCV spine-edge detection in Block 2 and keep the tighter one
 
 ```
@@ -63,7 +63,7 @@ SLOW PATH (after end_sweep, target < 4 min, each stage = module + JSON + CLI)
 | `room` | keyframes → L/W/H, floor/wall/shelved area | VGGT/MASt3R point cloud + ArUco scale + RANSAC planes (fallback: Depth Pro) |
 | `assemble` | all stage JSON → `claim_packet.json`, totals **in code**, review queue | Pydantic |
 | `report` | packet → `report.html` with frame thumbnails and price links | Jinja2 |
-| `eval` | packet + `ground_truth.yaml` → pass-bar table | Python |
+| `eval` | packet + `ground_truth.yaml` → targets table | Python |
 
 ## 1a. Block 2 findings (2026-11-27, Mixkit stock frames; answer key = Claude Code's reading, user to verify)
 
@@ -149,29 +149,27 @@ India assumptions to state in the README:
 Room: wall area = gross (perimeter × height). Openings are reported separately. Shelved wall area = sum of shelf-unit
 front faces. Non-rectangular rooms: floor outline from the top-down wall projection, using the shoelace formula.
 
-## 4. Timeline
+## 4. Build order
 
-| # | Block | h | Exit criterion |
-|---|---|---|---|
-| 0 | Run the reference app locally, fill in the keep/change table above | 1 | Done reading; run it to confirm |
-| 1 | **Ground truth before tuning:** count, titles, 20 spines, tape-measured room, 8+ items, 15 prices on Serper/eBay source types | 2 | `ground_truth.yaml` |
-| 2 | Spikes: test sweep video; Gemini spine boxes on 3 frames; marker scale; VGGT vs Depth Pro room | 2.5 | Option chosen for each risk, with numbers |
-| 3 | Books: stitch → detect → measure → identify (offline on recorded sweep) | 4 | Count within 5%, titles ≥ 70% |
-| 4 | Pricing + second country + appraisal rules | 2 | 15-price check |
-| 5 | Items + room | 2.5 | Area pass bars |
-| 6 | Live agent + UI (two-stream camera, tools, capture checks, live inventory) | 3 | End-to-end sweep |
-| 7 | Assemble, report, review queue, eval | 1 | Pass-bar table |
-| 8 | Real sweeps; fix worst error with before/after numbers | 1.5 | Failure log material |
-| 9 | README, architecture note, failure log, cost and latency, one-take demo video | 1.5 | 6 deliverables |
-
-Slack: about 4 h.
+| # | Block | Exit criterion |
+|---|---|---|
+| 0 | Run the reference app locally, fill in the keep/change table above | Done reading; run it to confirm |
+| 1 | Ground truth before tuning: count, titles, 20 spines, tape-measured room, 8+ items, 15 hand-checked prices | `ground_truth.yaml` |
+| 2 | Spikes: test sweep video; spine boxes on 3 frames; marker scale; room depth | Option chosen for each risk, with numbers |
+| 3 | Books: stitch → detect → measure → identify (offline on recorded sweep) | Count within 5%, titles ≥ 70% |
+| 4 | Pricing + second country + appraisal rules | 15-price check |
+| 5 | Items + room | Area targets |
+| 6 | Live agent + UI (two-stream camera, tools, capture checks, live inventory) | End-to-end sweep |
+| 7 | Assemble, report, review queue, eval | Targets table |
+| 8 | Real sweeps; fix worst error with before/after numbers | Change log entries |
+| 9 | README, architecture note, cost and latency | Docs |
 
 ## 5. Risks
 
 | Risk | Fallback |
 |---|---|
 | Stitching fails | Match spine-text order between neighbouring frames |
-| Room measurement misses the pass bar | Depth Pro + marker; report the miss with numbers |
+| Room measurement misses its target | Better depth model + marker; report the miss with numbers |
 | Thin spines | Agent asks the user to step closer (live, same pass) |
 | No local listings | Convert from US/UK, label converted |
 | Packet takes > 5 min | asyncio fan-out, price cache, identify during the sweep |

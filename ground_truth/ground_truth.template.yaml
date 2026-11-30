@@ -1,5 +1,5 @@
 # Ground truth for one capture space. Fill this in BEFORE tuning anything, then copy to ground_truth/<space>.yaml.
-# eval/eval.py compares a claim_packet.json against this file and prints the pass-bar table.
+# eval/eval.py compares a claim_packet.json against this file and prints the targets table.
 # Units: cm for spines and items, m for the room, prices in the currency named below.
 
 space: "my-library"

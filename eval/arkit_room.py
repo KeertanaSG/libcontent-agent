@@ -1,4 +1,4 @@
-"""Room-measurement and item benchmark on Apple ARKitScenes (public, research licence; NOT the submission ground truth).
+"""Room-measurement and item benchmark on Apple ARKitScenes (public, research licence; not a real-room ground truth).
 
 Each ARKitScenes capture is an iPad video of a real home plus a gravity-aligned 3D mesh of the scanned space and
 labelled 3D boxes for 17 furniture/appliance classes. That gives what no stock-footage site has: real room dimensions

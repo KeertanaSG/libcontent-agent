@@ -4,7 +4,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .DS_Store
-# Sweep data is large; commit only the submission run explicitly (git add -f runs/<id>)
+# Sweep data is large; commit a run explicitly if needed (git add -f runs/<id>)
 runs/*
 !runs/.gitkeep
 *.egg-info/

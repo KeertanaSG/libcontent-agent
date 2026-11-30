@@ -1,6 +1,6 @@
 """Latency and cost accounting. Every stage and every model / API call records one line in stats.jsonl.
 
-The failure log needs cost per sweep and latency per stage. They are computed from these lines, not estimated.
+Cost per sweep and latency per stage are computed from these lines, not estimated.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def record_api_call(run: Run, stage: str, api: str, seconds: float) -> None:
 
 
 def summarize(run: Run) -> dict:
-    """Roll stats.jsonl up into per-stage latency and total cost for the packet and the failure log.
+    """Roll stats.jsonl up into per-stage latency and total cost for the packet and reports.
     Only the most recent run of each stage counts, so re-running a stage while developing does not inflate the numbers."""
     stage_seconds: dict[str, float] = defaultdict(float)
     cost = 0.0

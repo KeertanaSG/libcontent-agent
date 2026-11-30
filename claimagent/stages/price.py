@@ -6,7 +6,7 @@ Output: stages/price.json   (stages/price_<CC>.json when run with --country for 
    "status"?: "needs_appraisal", "appraisal_reason"?, "price_evidence": {...}}], "review": [...]}
 
 Per book:
-  1. Appraisal checks first; flagged books get no prices (the brief: do not auto-price rare/signed items):
+  1. Appraisal checks first; flagged books get no prices (rare/signed items are never auto-priced):
      user said signed / first edition / rare; Google Books edition year < 1950; any matched listing median above the
      threshold (APPRAISAL_THRESHOLD_USD, converted to local currency).
   2. Replacement: new listings in the local market. None -> new listings in the fallback market (US), converted.
